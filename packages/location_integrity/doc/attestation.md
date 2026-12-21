@@ -49,22 +49,24 @@ App                                         Your server
  │  POST /checkin {platform, payload, requestHash, token, keyId?} ─▶ verify (§ Check-in)
 ```
 
-Client code:
+Client code: `LocationIntegrity.checkIn` runs this whole protocol. You provide the two network calls:
 
 ```dart
-final attestor = ReportAttestor(cloudProjectNumber: 123456789012);
+final integrity = LocationIntegrity(
+  attestation: AttestationOptions(
+    cloudProjectNumber: 123456789012,
+    getChallenge: () => api.getChallenge(),
+    registerDevice: (body) => api.registerDevice(body),
+  ),
+);
 
-if (await attestor.needsRegistration()) {          // iOS only
-  final reg = await attestor.registerDevice(challenge: await api.challenge());
-  await api.registerDevice(reg.toJson());
-}
-
-final report = await integrity.verify(sample, geofence: outlet);
-final attested = await attestor.attest(report, nonce: await api.challenge());
-await api.checkIn(attested.toJson());
+final checkIn = await integrity.checkIn(sample, geofence: outlet);
+await api.checkIn(checkIn.toJson());
 ```
 
-Handle `AttestationException`. Retry `transient` errors later. On `notRegistered`, register again. On `unsupported`, follow your policy: for example, accept the check-in but mark it for review.
+When the device cannot attest, `checkIn.toJson()` is `{"platform": "none", "reason": "<code>", "report": {...}}`. Treat it according to your policy: for example, accept it for review, or reject it. It carries no nonce, so it gives no replay protection.
+
+For full control, use `ReportAttestor` directly (`needsRegistration`, `registerDevice`, `attest`).
 
 ## What gets hashed
 

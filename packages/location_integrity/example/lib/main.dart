@@ -36,9 +36,8 @@ class _DemoPageState extends State<DemoPage> {
   String _label = 'Tap a scenario';
 
   // In a real app, build samples from your location plugin, e.g. geolocator:
-  // LocationSample(latitude: p.latitude, longitude: p.longitude,
-  //   accuracy: p.accuracy, timestamp: p.timestamp, isMocked: p.isMocked,
-  //   speed: p.speedAccuracy > 0 ? p.speed : null)
+  //   LocationSample.fromGeolocator(position.toJson())
+  // and use _integrity.checkIn(...) to attest them for your server.
   Future<void> _run(String label, List<LocationSample> samples) async {
     _integrity.reset();
     IntegrityReport? report;

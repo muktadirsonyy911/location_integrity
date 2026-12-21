@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
+import 'attestation.dart';
+import 'check_in.dart';
 import 'config.dart';
 import 'device_integrity.dart';
 import 'geofence.dart';
@@ -19,17 +21,28 @@ import 'report.dart';
 class LocationIntegrity {
   /// Creates a verifier.
   ///
-  /// [nativeChecker] and [clock] exist for testing.
+  /// Pass [attestation] to have [checkIn] attest reports for your server.
+  /// [nativeChecker], [attestationBridge] and [clock] exist for testing.
   LocationIntegrity({
     this.config = const IntegrityConfig(),
+    this.attestation,
     NativeChecker? nativeChecker,
+    AttestationBridge? attestationBridge,
     DateTime Function()? clock,
-  })  : _native = nativeChecker ?? const MethodChannelNativeChecker(),
+  })  : _attestationBridge = attestationBridge,
+        _native = nativeChecker ?? const MethodChannelNativeChecker(),
         _clock = clock ?? DateTime.now,
         _analyzer = LocationAnalyzer(config: config);
 
   /// The configuration in use.
   final IntegrityConfig config;
+
+  /// How [checkIn] gets challenges and registers devices, or `null` to send
+  /// reports without attestation.
+  final AttestationOptions? attestation;
+
+  final AttestationBridge? _attestationBridge;
+  ReportAttestor? _attestor;
 
   final NativeChecker _native;
   final DateTime Function() _clock;
@@ -133,6 +146,55 @@ class LocationIntegrity {
       sample: sample,
       checkedAt: offset == null ? deviceNow : deviceNow.add(offset),
     );
+  }
+
+  /// Verifies [sample] and, if [attestation] is configured, attests the
+  /// report. This is the one call most apps need:
+  ///
+  /// ```dart
+  /// final checkIn = await integrity.checkIn(sample, geofence: office);
+  /// await api.submitCheckIn(checkIn.toJson());
+  /// ```
+  ///
+  /// On iOS it registers the device with your server the first time.
+  /// If attestation is not possible (no Play services, old iPhone,
+  /// simulator, temporary outage), the report is still returned, unattested,
+  /// with the reason in [CheckIn.attestationError]; your server decides what
+  /// to do with it.
+  ///
+  /// Errors thrown by your [AttestationOptions] callbacks (for example a
+  /// network failure) are passed through.
+  Future<CheckIn> checkIn(LocationSample sample, {Geofence? geofence}) async {
+    final report = await verify(sample, geofence: geofence);
+    final options = attestation;
+    if (options == null) return CheckIn(report: report);
+
+    final attestor = _attestor ??= ReportAttestor(
+      cloudProjectNumber: options.cloudProjectNumber,
+      bridge: _attestationBridge,
+    );
+    try {
+      if (await attestor.needsRegistration()) {
+        final register = options.registerDevice;
+        if (register == null) {
+          throw const AttestationException(AttestationErrorCode.notRegistered,
+              'AttestationOptions.registerDevice is required on iOS');
+        }
+        final registration = await attestor.registerDevice(
+            challenge: await options.getChallenge());
+        try {
+          await register(registration.toJson());
+        } catch (_) {
+          await attestor.reset(); // the server refused or never got it
+          rethrow;
+        }
+      }
+      final attested =
+          await attestor.attest(report, nonce: await options.getChallenge());
+      return CheckIn(report: report, attestation: attested);
+    } on AttestationException catch (e) {
+      return CheckIn(report: report, attestationError: e);
+    }
   }
 
   /// Clears the movement history and cached device result, for example on

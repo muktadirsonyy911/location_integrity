@@ -194,6 +194,28 @@ class IntegrityReport {
   /// Whether a finding for [signal] is present.
   bool has(IntegritySignal signal) => findings.any((f) => f.signal == signal);
 
+  /// The reasons behind the score, most serious first. Empty when nothing
+  /// was found.
+  List<String> get reasons => [
+        for (final f in [...findings]..sort((a, b) => b.weight - a.weight))
+          f.message,
+      ];
+
+  /// A one-line description for logs, support screens or a supervisor
+  /// dashboard, for example
+  /// `High risk (85/100): Selected as mock location app: …; Device is rooted`.
+  String get summary {
+    final level = switch (riskLevel) {
+      RiskLevel.low => 'Low risk',
+      RiskLevel.medium => 'Medium risk',
+      RiskLevel.high => 'High risk',
+    };
+    final why = reasons;
+    return why.isEmpty
+        ? '$level ($riskScore/100): no problems found'
+        : '$level ($riskScore/100): ${why.join('; ')}';
+  }
+
   @override
   String toString() => 'IntegrityReport(score: $riskScore, '
       'level: ${riskLevel.name}, insideGeofence: $insideGeofence, '

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:googleapis_auth/auth_io.dart';
 import 'package:http/http.dart' as http;
 
 /// Thrown when the Play Integrity decode call itself fails (network, auth,
@@ -74,6 +75,45 @@ class PlayIntegrityVerifier {
   }) : _digests = certificateSha256Digests.map(_normalizeDigest).toSet(),
        _clock = clock ?? DateTime.now;
 
+  /// Creates a verifier authorized with a Google service account key, the
+  /// JSON file you download from the Google Cloud console:
+  ///
+  /// ```dart
+  /// final playIntegrity = await PlayIntegrityVerifier.fromServiceAccount(
+  ///   packageName: 'com.example.app',
+  ///   serviceAccountJson: await File('service-account.json').readAsString(),
+  /// );
+  /// ```
+  ///
+  /// The other parameters are the same as the main constructor's. Call
+  /// [close] when shutting down.
+  static Future<PlayIntegrityVerifier> fromServiceAccount({
+    required String packageName,
+    required String serviceAccountJson,
+    Iterable<String> certificateSha256Digests = const [],
+    Duration maxTokenAge = const Duration(minutes: 5),
+    bool requirePlayRecognized = true,
+    String? requiredDeviceVerdict = 'MEETS_DEVICE_INTEGRITY',
+    bool requireLicensed = false,
+  }) async {
+    final client = await clientViaServiceAccount(
+      ServiceAccountCredentials.fromJson(serviceAccountJson),
+      const [scope],
+    );
+    return PlayIntegrityVerifier(
+      packageName: packageName,
+      client: client,
+      certificateSha256Digests: certificateSha256Digests,
+      maxTokenAge: maxTokenAge,
+      requirePlayRecognized: requirePlayRecognized,
+      requiredDeviceVerdict: requiredDeviceVerdict,
+      requireLicensed: requireLicensed,
+    );
+  }
+
+  /// The OAuth scope needed to decode integrity tokens.
+  static const String scope = 'https://www.googleapis.com/auth/playintegrity';
+
   /// Your Android application id.
   final String packageName;
 
@@ -97,6 +137,9 @@ class PlayIntegrityVerifier {
 
   final Set<String> _digests;
   final DateTime Function() _clock;
+
+  /// Closes the HTTP client.
+  void close() => client.close();
 
   /// Decodes [token] with Google and checks it against
   /// [expectedRequestHash].

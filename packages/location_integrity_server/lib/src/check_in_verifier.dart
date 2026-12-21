@@ -221,7 +221,12 @@ class CheckInVerifier {
     );
   }
 
-  /// Verifies an `AttestedReport.toJson()` body.
+  /// Verifies a check-in body: `CheckIn.toJson()` or `AttestedReport.toJson()`
+  /// from the Flutter package.
+  ///
+  /// Unattested bodies (`"platform": "none"`) are decided by
+  /// [DecisionPolicy.unattested]. Set it to [Decision.reject] if every
+  /// check-in must be attested.
   ///
   /// Never throws for bad input: problems are reported in the result. It
   /// may throw [PlayIntegrityException] when Google's API cannot be reached,
@@ -245,6 +250,28 @@ class CheckInVerifier {
     );
 
     final platform = body['platform'];
+
+    // Sent by `CheckIn.toJson()` when the device could not attest.
+    if (platform == 'none') {
+      final report = body['report'];
+      if (report is! Map<String, Object?>) {
+        return reject('Malformed unattested check-in');
+      }
+      final result = verifyUnattested(report);
+      final reason = body['reason'];
+      return reason is String
+          ? CheckInResult(
+              decision: result.decision,
+              attested: false,
+              problems: [
+                'Report is not attested ($reason)',
+                ...result.problems.skip(1),
+              ],
+              report: result.report,
+            )
+          : result;
+    }
+
     final payload = body['payload'];
     final requestHash = body['requestHash'];
     final token = body['token'];

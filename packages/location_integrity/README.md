@@ -14,79 +14,117 @@ Highlights:
 - **Explainable and auditable.** Each finding has a weight and a reason, and `report.toJson()` gives a versioned payload for your backend.
 - **No permissions, no location plugin lock-in.** You pass in fixes from `geolocator` or anything else.
 
-## Features
+## Quick start
 
-| Check | Android | iOS | Where it runs |
-|---|:---:|:---:|---|
-| Mock location flag (from your location plugin) | ✅ | ✅ | Dart |
-| Impossible travel speed (GPS error subtracted) | ✅ | ✅ | Dart |
-| Time travel (fix older than the previous one) | ✅ | ✅ | Dart |
-| Stale fix | ✅ | ✅ | Dart |
-| Frozen / repeated coordinates | ✅ | ✅ | Dart |
-| Implausibly precise or poor accuracy | ✅ | ✅ | Dart |
-| Moving pin with zero measured speed | ✅ | ✅ | Dart |
-| Synthetic route (constant speed, perfectly straight) | ✅ | ✅ | Dart |
-| Fix timestamped ahead of the device clock | ✅ | ✅ | Dart |
-| Device clock vs trusted server time | ✅ | ✅ | Dart |
-| Circle and polygon geofences with GPS tolerance | ✅ | ✅ | Dart |
-| Root / jailbreak | ✅ | ✅ | Native |
-| Emulator / simulator | ✅ | ✅ | Native |
-| Hooking frameworks (Frida, Xposed, Substrate) | ✅ | ✅ | Native |
-| Installed fake-GPS apps | ✅ | — | Native |
-| Fake-GPS app selected as mock location app | ✅ | — | Native |
-| Automatic date and time turned off | ✅ | — | Native |
-| Report attestation (Play Integrity / App Attest) | ✅ | ✅ | Native + your server |
-| Developer options / USB debugging | ✅ | — | Native |
-| Debugger attached | ✅ | ✅ | Native |
-
-## Install
+### 1. Install
 
 ```yaml
 dependencies:
   location_integrity: ^0.1.0
 ```
 
-This package does **not** request location permission or fetch locations. Use your existing location plugin (for example `geolocator`) and pass each fix in.
+No permissions or setup are needed for the basic checks. The package does not fetch locations itself: keep using `geolocator` (or any location plugin) and pass each fix in.
 
-## Usage
+### 2. Check a location
 
 ```dart
 import 'package:location_integrity/location_integrity.dart';
 
-final integrity = LocationIntegrity();
+final integrity = LocationIntegrity(); // keep one per signed-in user
 
+final position = await Geolocator.getCurrentPosition();
+final report = await integrity.verify(
+  LocationSample.fromGeolocator(position.toJson()),
+);
+
+if (!report.isTrusted) {
+  print(report.summary);
+  // High risk (85/100): Selected as mock location app: com.lexa.fakegps; Device is rooted
+}
+```
+
+That's it. `verify` runs every check and gives you a score, a level and the reasons.
+
+### 3. Verify on your server (recommended)
+
+On-device checks can be bypassed by a skilled attacker. To make reports hard to forge, let the package attest them and verify them on your server. You only provide two API calls:
+
+```dart
+final integrity = LocationIntegrity(
+  attestation: AttestationOptions(
+    cloudProjectNumber: 123456789012,        // Android: your Google Cloud project number
+    getChallenge: () => api.getChallenge(),  // GET  /attest/challenge
+    registerDevice: (body) => api.registerDevice(body), // POST /attest/register (iOS, once)
+  ),
+);
+
+final checkIn = await integrity.checkIn(
+  LocationSample.fromGeolocator(position.toJson()),
+  geofence: office,
+);
+await api.submitCheckIn(checkIn.toJson());  // POST /checkin
+```
+
+`checkIn` handles iOS device registration, nonces and Play Integrity / App Attest for you. If a device cannot attest (no Play services, simulator, outage), you still get the report, marked unattested, and your server decides.
+
+On a Dart backend, [`location_integrity_server`](https://pub.dev/packages/location_integrity_server) verifies it in one call:
+
+```dart
+final result = await verifier.verifyCheckIn(body, subject: userId);
+// result.decision: accept, review or reject
+```
+
+Other backends: see [doc/attestation.md](doc/attestation.md) for the protocol.
+
+## Reading the report
+
+| Property | What it gives you |
+|---|---|
+| `isTrusted` | `true` when the risk level is low |
+| `riskLevel` | `low`, `medium` or `high`. A common policy: accept, flag for review, reject |
+| `riskScore` | 0–100 |
+| `summary` | One readable line for logs or a supervisor screen |
+| `reasons` | Each reason as text, most serious first |
+| `has(signal)` | Whether a specific signal fired, for example `IntegritySignal.mockLocation` |
+| `insideGeofence` | `true`/`false` when you passed a geofence, else `null` |
+| `toJson()` | The full versioned report, to store with the check-in |
+
+Avoid showing `reasons` to the person checking in. Detailed feedback helps someone tune their spoofing. A neutral message such as "We could not verify your location" works better.
+
+## Recipes
+
+### Geofences
+
+```dart
 const outlet = CircularGeofence(
   center: GeoCoordinate(23.8103, 90.4125),
   radiusMeters: 100,
 );
 
-Future<void> checkIn(Position position) async {
-  final report = await integrity.verify(
-    LocationSample(
-      latitude: position.latitude,
-      longitude: position.longitude,
-      accuracy: position.accuracy,
-      timestamp: position.timestamp,
-      isMocked: position.isMocked,
-      // Pass speed only when it was measured, otherwise leave it null.
-      speed: position.speedAccuracy > 0 ? position.speed : null,
-    ),
-    geofence: outlet,
-  );
+final warehouse = PolygonGeofence(const [
+  GeoCoordinate(23.8100, 90.4120),
+  GeoCoordinate(23.8100, 90.4130),
+  GeoCoordinate(23.8110, 90.4130),
+  GeoCoordinate(23.8110, 90.4120),
+]);
 
-  if (report.insideGeofence == false) {
-    // Business rule: not at the outlet.
-  }
+final report = await integrity.verify(sample, geofence: outlet);
+if (report.insideGeofence == false) { /* not at the outlet */ }
+```
 
-  if (report.riskLevel == RiskLevel.high) {
-    // Reject, or require a selfie / supervisor approval.
-  } else if (report.riskLevel == RiskLevel.medium) {
-    // Accept but flag for review.
-  }
+GPS error is forgiven up to the sample's accuracy (capped by `maxGeofenceToleranceMeters`). Being outside does **not** raise the risk score, because it is a business rule rather than tampering.
 
-  // Store the full, versioned report with the check-in.
-  await api.submitCheckIn(report: report.toJson());
-}
+### Without geolocator
+
+```dart
+final sample = LocationSample(
+  latitude: lat,
+  longitude: lng,
+  timestamp: fixTime,
+  accuracy: accuracyMeters,   // optional
+  isMocked: platformMockFlag, // optional
+  speed: measuredSpeedMs,     // optional: only if measured, otherwise null
+);
 ```
 
 ### Catch clock tampering
@@ -122,35 +160,6 @@ If the device clock is more than `maxClockSkew` (default 2 minutes) away from se
 
 Use **one `LocationIntegrity` instance per signed-in session** so it can compare fixes over time, and call `reset()` on sign-out.
 
-### Attest reports for your server
-
-On-device checks can be bypassed by a skilled attacker. Attestation makes that much harder: the server verifies that the report came from your real app on a genuine device and was not changed on the way.
-
-```dart
-final attestor = ReportAttestor(cloudProjectNumber: 123456789012); // Android
-
-if (await attestor.needsRegistration()) {                          // iOS, once
-  final reg = await attestor.registerDevice(challenge: await api.challenge());
-  await api.registerDevice(reg.toJson());
-}
-
-final attested = await attestor.attest(report, nonce: await api.challenge());
-await api.checkIn(attested.toJson());
-```
-
-Setup steps, the exact hashing scheme and the server-side verification checklist are in [doc/attestation.md](doc/attestation.md). For a Dart backend, [`location_integrity_server`](https://pub.dev/packages/location_integrity_server) implements all of it.
-
-### Polygon geofences
-
-```dart
-final warehouse = PolygonGeofence(const [
-  GeoCoordinate(23.8100, 90.4120),
-  GeoCoordinate(23.8100, 90.4130),
-  GeoCoordinate(23.8110, 90.4130),
-  GeoCoordinate(23.8110, 90.4120),
-]);
-```
-
 ### Tuning
 
 ```dart
@@ -166,6 +175,31 @@ final integrity = LocationIntegrity(
 ```
 
 Being outside a geofence is reported in `insideGeofence` and does **not** raise the risk score, because it is a business rule rather than tampering.
+
+## All checks
+
+| Check | Android | iOS | Where it runs |
+|---|:---:|:---:|---|
+| Mock location flag (from your location plugin) | ✅ | ✅ | Dart |
+| Impossible travel speed (GPS error subtracted) | ✅ | ✅ | Dart |
+| Time travel (fix older than the previous one) | ✅ | ✅ | Dart |
+| Stale fix | ✅ | ✅ | Dart |
+| Frozen / repeated coordinates | ✅ | ✅ | Dart |
+| Implausibly precise or poor accuracy | ✅ | ✅ | Dart |
+| Moving pin with zero measured speed | ✅ | ✅ | Dart |
+| Synthetic route (constant speed, perfectly straight) | ✅ | ✅ | Dart |
+| Fix timestamped ahead of the device clock | ✅ | ✅ | Dart |
+| Device clock vs trusted server time | ✅ | ✅ | Dart |
+| Circle and polygon geofences with GPS tolerance | ✅ | ✅ | Dart |
+| Root / jailbreak | ✅ | ✅ | Native |
+| Emulator / simulator | ✅ | ✅ | Native |
+| Hooking frameworks (Frida, Xposed, Substrate) | ✅ | ✅ | Native |
+| Installed fake-GPS apps | ✅ | — | Native |
+| Fake-GPS app selected as mock location app | ✅ | — | Native |
+| Automatic date and time turned off | ✅ | — | Native |
+| Report attestation (Play Integrity / App Attest) | ✅ | ✅ | Native + your server |
+| Developer options / USB debugging | ✅ | — | Native |
+| Debugger attached | ✅ | ✅ | Native |
 
 ## Platform setup
 

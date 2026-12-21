@@ -10,3 +10,6 @@
 * Android: fake-GPS app selected as the active mock location app (AppOps), and automatic date and time turned off.
 * `toJson()` on reports, findings, samples and device results, with a versioned schema, for audit logs.
 * `ReportAttestor`: binds a report and a server nonce to a Play Integrity standard token (Android) or an App Attest assertion (iOS), with one-time App Attest key registration. Server verification guide in `doc/attestation.md`.
+* `LocationIntegrity.checkIn` with `AttestationOptions`: one call that verifies, registers the iOS key on first use, fetches nonces, attests, and falls back to an unattested report. `CheckIn.toJson()` is the body to send to your server.
+* `LocationSample.fromGeolocator(position.toJson())`: builds a sample from geolocator without depending on it, using speed only when it was measured.
+* `IntegrityReport.summary` and `reasons` for logs and review screens.

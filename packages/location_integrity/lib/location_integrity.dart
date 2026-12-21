@@ -9,6 +9,7 @@
 library;
 
 export 'src/attestation.dart';
+export 'src/check_in.dart';
 export 'src/config.dart';
 export 'src/device_integrity.dart';
 export 'src/geo_math.dart' show haversineMeters;

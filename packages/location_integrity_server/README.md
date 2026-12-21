@@ -14,52 +14,57 @@ The Flutter package scores each check-in on the device. This package lets your D
 
 Pure Dart. It runs on any Dart server (Shelf, Dart Frog, Serverpod, Cloud Run, a plain `dart:io` server).
 
-## Install
+## Quick start
+
+### 1. Install
 
 ```yaml
 dependencies:
   location_integrity_server: ^0.1.0
-  googleapis_auth: ^2.0.0   # to authorize Play Integrity calls
 ```
 
-## Usage
+### 2. Create the verifier once at startup
 
 ```dart
-import 'package:googleapis_auth/auth_io.dart';
+import 'dart:io';
 import 'package:location_integrity_server/location_integrity_server.dart';
 
 final verifier = CheckInVerifier(
-  nonces: InMemoryNonceStore(),          // use your DB or Redis in production
-  keys: InMemoryAppAttestKeyStore(),     // use your DB in production
-  playIntegrity: PlayIntegrityVerifier(
+  nonces: InMemoryNonceStore(),         // use your DB or Redis with several instances
+  keys: InMemoryAppAttestKeyStore(),    // use your DB with several instances
+  playIntegrity: await PlayIntegrityVerifier.fromServiceAccount(
     packageName: 'com.example.app',
-    client: await clientViaServiceAccount(credentials,
-        ['https://www.googleapis.com/auth/playintegrity']),
-    certificateSha256Digests: ['AB:CD:...'],   // from Play Console
+    serviceAccountJson: await File('service-account.json').readAsString(),
   ),
   appAttest: AppAttestVerifier(
     teamId: 'ABCDE12345',
     bundleId: 'com.example.app',
-    rootCertificatePem: appleRootPem,
+    rootCertificatePem: await File('Apple_App_Attestation_Root_CA.pem').readAsString(),
   ),
 );
+```
 
+Leave out `playIntegrity` or `appAttest` if you only ship one platform.
+
+### 3. Add three endpoints
+
+```dart
 // GET /attest/challenge
-final challenge = await verifier.issueChallenge(subject: userId);
+return {'challenge': await verifier.issueChallenge(subject: userId)};
 
-// POST /attest/register   (iOS, once per install)
+// POST /attest/register   (iOS sends this once per install)
 final reg = await verifier.registerDevice(body, subject: userId);
 
-// POST /checkin
+// POST /checkin           (the app sends checkIn.toJson())
 final result = await verifier.verifyCheckIn(body, subject: userId);
 switch (result.decision) {
   case Decision.accept: // save the check-in
   case Decision.review: // save it and flag it for a supervisor
   case Decision.reject: // refuse it
 }
-// Store result.report!.json with the check-in. Log result.problems, but do
-// not return them to the client.
 ```
+
+Store `result.report!.json` with the check-in for auditing. Log `result.problems`, but do not send them to the app.
 
 A complete runnable server is in [example/server.dart](example/server.dart).
 
@@ -94,7 +99,7 @@ CheckInVerifier(
 );
 ```
 
-Devices without Play Integrity or App Attest cannot attest. Send their plain `report.toJson()` and evaluate it with `verifier.verifyUnattested(reportJson)`. By default the result is at best `review`.
+Devices without Play Integrity or App Attest cannot attest. The app's `checkIn.toJson()` then sends `{"platform": "none", ...}`, and `verifyCheckIn` decides it with `DecisionPolicy.unattested`, which is `review` by default. Set it to `Decision.reject` if every check-in must be attested.
 
 ## What this does not do
 

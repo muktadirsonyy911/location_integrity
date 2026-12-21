@@ -9,14 +9,13 @@
 // Endpoints:
 //   GET  /attest/challenge   → {"challenge": "..."}
 //   POST /attest/register    ← DeviceRegistration.toJson()  (iOS, once)
-//   POST /checkin            ← AttestedReport.toJson()
+//   POST /checkin            ← CheckIn.toJson()
 //
 // The user id comes from an `x-user-id` header to keep the example short.
 // In production, take it from your authenticated session instead.
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:googleapis_auth/auth_io.dart';
 import 'package:location_integrity_server/location_integrity_server.dart';
 
 Future<void> main() async {
@@ -25,14 +24,9 @@ Future<void> main() async {
   PlayIntegrityVerifier? playIntegrity;
   final credentialsPath = env['GOOGLE_APPLICATION_CREDENTIALS'];
   if (credentialsPath != null) {
-    final credentials = ServiceAccountCredentials.fromJson(
-      await File(credentialsPath).readAsString(),
-    );
-    playIntegrity = PlayIntegrityVerifier(
+    playIntegrity = await PlayIntegrityVerifier.fromServiceAccount(
       packageName: env['PACKAGE_NAME']!,
-      client: await clientViaServiceAccount(credentials, [
-        'https://www.googleapis.com/auth/playintegrity',
-      ]),
+      serviceAccountJson: await File(credentialsPath).readAsString(),
       // certificateSha256Digests: ['AB:CD:...'],  // from Play Console
     );
   }

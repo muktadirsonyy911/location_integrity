@@ -288,6 +288,49 @@ void main() {
       expect(r.attested, isFalse);
     });
 
+    test('CheckIn.toJson() without attestation is sent for review', () async {
+      final r = await verifier.verifyCheckIn({
+        'platform': 'none',
+        'reason': 'unsupported',
+        'report': reportJson(),
+      });
+      expect(r.decision, Decision.review);
+      expect(r.attested, isFalse);
+      expect(r.problems.first, 'Report is not attested (unsupported)');
+      expect(r.report, isNotNull);
+    });
+
+    test('unattested high-risk reports are still rejected', () async {
+      final r = await verifier.verifyCheckIn({
+        'platform': 'none',
+        'reason': 'transient',
+        'report': reportJson(
+          level: 'high',
+          findings: [
+            {'signal': 'mockAppActive', 'weight': 60, 'message': 'mock app'},
+          ],
+        ),
+      });
+      expect(r.decision, Decision.reject);
+    });
+
+    test('a strict policy rejects every unattested check-in', () async {
+      verifier = CheckInVerifier(
+        nonces: nonces,
+        policy: const DecisionPolicy(unattested: Decision.reject),
+      );
+      final r = await verifier.verifyCheckIn({
+        'platform': 'none',
+        'report': reportJson(),
+      });
+      expect(r.decision, Decision.reject);
+    });
+
+    test('a malformed unattested body is rejected', () async {
+      final r = await verifier.verifyCheckIn({'platform': 'none'});
+      expect(r.decision, Decision.reject);
+    });
+
     test('outside the geofence can be made a review case', () async {
       verifier = CheckInVerifier(
         nonces: nonces,

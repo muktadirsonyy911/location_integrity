@@ -57,6 +57,40 @@ class LocationSample {
     this.speed,
   });
 
+  /// Creates a sample from a `geolocator` `Position`, via its `toJson()`:
+  ///
+  /// ```dart
+  /// final position = await Geolocator.getCurrentPosition();
+  /// final sample = LocationSample.fromGeolocator(position.toJson());
+  /// ```
+  ///
+  /// Speed is only used when the platform reports it as measured, so you do
+  /// not have to handle that yourself. This package does not depend on
+  /// `geolocator`; it only reads the map.
+  factory LocationSample.fromGeolocator(Map<String, dynamic> position) {
+    double? number(String key) => (position[key] as num?)?.toDouble();
+    final timestamp = position['timestamp'];
+
+    // Newer geolocator versions say whether speed was measured; older ones
+    // only give its accuracy (0 when unknown).
+    final hasSpeed = position['has_speed'] as bool?;
+    final speedAccuracy = number('speed_accuracy') ?? 0;
+    final speedMeasured = hasSpeed ?? speedAccuracy > 0;
+
+    return LocationSample(
+      latitude: number('latitude')!,
+      longitude: number('longitude')!,
+      timestamp: timestamp is int
+          ? DateTime.fromMillisecondsSinceEpoch(timestamp, isUtc: true)
+          : timestamp is DateTime
+              ? timestamp
+              : DateTime.now(),
+      accuracy: position['has_accuracy'] == false ? null : number('accuracy'),
+      isMocked: position['is_mocked'] as bool?,
+      speed: speedMeasured ? number('speed') : null,
+    );
+  }
+
   /// Restores a sample written by [toJson].
   factory LocationSample.fromJson(Map<String, Object?> json) => LocationSample(
         latitude: (json['lat']! as num).toDouble(),
