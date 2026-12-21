@@ -1,5 +1,7 @@
 # location_integrity_server
 
+[![CI](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml/badge.svg)](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml)
+
 Server-side verification for check-ins from the [`location_integrity`](https://pub.dev/packages/location_integrity) Flutter package.
 
 The Flutter package scores each check-in on the device. This package lets your Dart backend check that a report really came from your app on a genuine device, unaltered and not replayed, and turns it into an **accept / review / reject** decision.

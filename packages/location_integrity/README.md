@@ -1,5 +1,7 @@
 # location_integrity
 
+[![CI](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml/badge.svg)](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml)
+
 Detect fake GPS check-ins in Flutter field-force, attendance and delivery apps.
 
 Device security packages tell you whether the *phone* looks tampered with. `location_integrity` asks a narrower question: **is this check-in believable?** It looks at each fix and at the route over time, catches tricks used in attendance fraud (fake-GPS joystick apps, teleporting, setting the clock back), and adds native device checks as supporting signals. Everything is combined into one **0–100 risk score**, and every finding comes with a readable reason you can store with the check-in and send to your server as JSON.

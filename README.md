@@ -1,5 +1,7 @@
 # location_integrity
 
+[![CI](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml/badge.svg)](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml)
+
 Detect fake GPS check-ins in Flutter field-force, attendance and delivery apps, and verify them on your server.
 
 | Package | What it does | |
