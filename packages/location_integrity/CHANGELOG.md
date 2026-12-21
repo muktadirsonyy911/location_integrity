@@ -1,0 +1,12 @@
+## 0.1.0
+
+* Initial release.
+* Dart analysis: mock flag, impossible speed (accuracy-aware), time travel, stale fixes, repeated coordinates, suspicious and poor accuracy.
+* Circular and polygon geofences with GPS-error tolerance.
+* Native checks on Android and iOS: root/jailbreak, emulator/simulator, Frida/Xposed/Substrate, debugger; on Android also fake-GPS apps and developer options.
+* Weighted 0–100 risk score with configurable weights and thresholds.
+* Route analysis: speed mismatch (moving pin with zero measured Doppler speed) and synthetic movement (constant speed in a straight line).
+* Clock tampering: fixes timestamped ahead of the device clock, and device clock vs trusted server time via `syncTrustedTime`.
+* Android: fake-GPS app selected as the active mock location app (AppOps), and automatic date and time turned off.
+* `toJson()` on reports, findings, samples and device results, with a versioned schema, for audit logs.
+* `ReportAttestor`: binds a report and a server nonce to a Play Integrity standard token (Android) or an App Attest assertion (iOS), with one-time App Attest key registration. Server verification guide in `doc/attestation.md`.

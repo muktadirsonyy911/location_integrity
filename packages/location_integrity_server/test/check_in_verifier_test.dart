@@ -1,0 +1,315 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:location_integrity_server/location_integrity_server.dart';
+import 'package:test/test.dart';
+
+import 'support.dart';
+
+void main() {
+  final now = DateTime.utc(2026, 1, 1, 9);
+
+  /// Pretends to be Google: the "token" is the request hash the app bound.
+  final fakeGoogle = MockClient((request) async {
+    final token = (jsonDecode(request.body) as Map)['integrityToken'];
+    return http.Response(
+      jsonEncode({
+        'tokenPayloadExternal': {
+          'requestDetails': {
+            'requestPackageName': 'dev.example.checkin',
+            'requestHash': token,
+            'timestampMillis': '${now.millisecondsSinceEpoch}',
+          },
+          'appIntegrity': {'appRecognitionVerdict': 'PLAY_RECOGNIZED'},
+          'deviceIntegrity': {
+            'deviceRecognitionVerdict': ['MEETS_DEVICE_INTEGRITY'],
+          },
+        },
+      }),
+      200,
+    );
+  });
+
+  late TestNonceStore nonces;
+  late CheckInVerifier verifier;
+
+  setUp(() {
+    nonces = TestNonceStore();
+    verifier = CheckInVerifier(
+      nonces: nonces,
+      keys: InMemoryAppAttestKeyStore(),
+      playIntegrity: PlayIntegrityVerifier(
+        packageName: 'dev.example.checkin',
+        client: fakeGoogle,
+        clock: () => now,
+      ),
+      appAttest: appAttestVerifier(),
+    );
+  });
+
+  Future<Map<String, Object?>> androidCheckIn(
+    Map<String, Object?> report, {
+    String subject = 'user-1',
+  }) async {
+    final nonce = await verifier.issueChallenge(subject: subject);
+    final payload = payloadFor(nonce, report);
+    return checkInBody(
+      platform: 'playIntegrity',
+      payload: payload,
+      token: hashOf(payload),
+    );
+  }
+
+  group('Android (Play Integrity)', () {
+    test('a clean attested report is accepted', () async {
+      final body = await androidCheckIn(reportJson());
+      final result = await verifier.verifyCheckIn(body, subject: 'user-1');
+      expect(result.decision, Decision.accept);
+      expect(result.attested, isTrue);
+      expect(result.problems, isEmpty);
+      expect(result.report!.sample!.latitude, 23.81);
+      expect(result.playIntegrity!.isValid, isTrue);
+    });
+
+    test('medium risk is sent for review, high risk is rejected', () async {
+      final medium = await androidCheckIn(
+        reportJson(
+          level: 'medium',
+          findings: [
+            {'signal': 'speedMismatch', 'weight': 35, 'message': 'moved fast'},
+          ],
+        ),
+      );
+      expect(
+        (await verifier.verifyCheckIn(medium, subject: 'user-1')).decision,
+        Decision.review,
+      );
+
+      final high = await androidCheckIn(
+        reportJson(
+          level: 'high',
+          findings: [
+            {'signal': 'mockAppActive', 'weight': 55, 'message': 'mock app'},
+            {'signal': 'rootedDevice', 'weight': 30, 'message': 'rooted'},
+          ],
+        ),
+      );
+      final r = await verifier.verifyCheckIn(high, subject: 'user-1');
+      expect(r.decision, Decision.reject);
+      expect(r.attested, isTrue);
+      expect(r.report!.has('mockAppActive'), isTrue);
+    });
+
+    test('a nonce works only once', () async {
+      final body = await androidCheckIn(reportJson());
+      expect(
+        (await verifier.verifyCheckIn(body, subject: 'user-1')).decision,
+        Decision.accept,
+      );
+      final replay = await verifier.verifyCheckIn(body, subject: 'user-1');
+      expect(replay.decision, Decision.reject);
+      expect(replay.problems.single, contains('Nonce'));
+    });
+
+    test("another user's nonce is refused", () async {
+      final body = await androidCheckIn(reportJson(), subject: 'user-1');
+      final r = await verifier.verifyCheckIn(body, subject: 'user-2');
+      expect(r.decision, Decision.reject);
+    });
+
+    test('an edited payload no longer matches the attested hash', () async {
+      final body = await androidCheckIn(
+        reportJson(
+          level: 'high',
+          findings: [
+            {'signal': 'mockAppActive', 'weight': 55, 'message': 'mock app'},
+            {'signal': 'rootedDevice', 'weight': 30, 'message': 'rooted'},
+          ],
+        ),
+      );
+      // Attacker rewrites the report to look clean, keeping the token.
+      final original = body['payload']! as String;
+      final decoded = jsonDecode(original) as Map<String, Object?>;
+      body['payload'] = payloadFor(decoded['nonce']! as String, reportJson());
+      final r = await verifier.verifyCheckIn(body, subject: 'user-1');
+      expect(r.decision, Decision.reject);
+      expect(r.problems.single, contains('requestHash'));
+    });
+
+    test('a recomputed hash with the old token fails at Google', () async {
+      final body = await androidCheckIn(
+        reportJson(
+          level: 'high',
+          findings: [
+            {'signal': 'mockAppActive', 'weight': 55, 'message': 'mock app'},
+          ],
+        ),
+      );
+      final decoded = jsonDecode(body['payload']! as String) as Map;
+      final forged = payloadFor(decoded['nonce'] as String, reportJson());
+      body['payload'] = forged;
+      body['requestHash'] = hashOf(forged); // token still covers the old hash
+      final r = await verifier.verifyCheckIn(body, subject: 'user-1');
+      expect(r.decision, Decision.reject);
+      expect(r.attested, isFalse);
+      expect(r.problems.join(), contains('requestHash'));
+    });
+
+    test('a hand-assembled report with a lowered score is rejected', () async {
+      final body = await androidCheckIn(
+        reportJson(
+          score: 0,
+          findings: [
+            {'signal': 'mockAppActive', 'weight': 55, 'message': 'mock app'},
+          ],
+        ),
+      );
+      final r = await verifier.verifyCheckIn(body, subject: 'user-1');
+      expect(r.decision, Decision.reject);
+      expect(r.problems.first, contains('riskScore does not match'));
+    });
+
+    test('malformed bodies never throw', () async {
+      for (final body in <Map<String, Object?>>[
+        {},
+        {
+          'platform': 'playIntegrity',
+          'payload': 'x',
+          'requestHash': 'y',
+          'token': 'z',
+        },
+        {
+          'platform': 'playIntegrity',
+          'payload': '{"nonce":1}',
+          'requestHash': 'y',
+          'token': 'z',
+        },
+        {'platform': 'nope', 'payload': 5, 'requestHash': 'y', 'token': 'z'},
+      ]) {
+        final r = await verifier.verifyCheckIn(body);
+        expect(r.decision, Decision.reject, reason: '$body');
+      }
+    });
+  });
+
+  group('iOS (App Attest)', () {
+    Future<void> register() async {
+      nonces.preload(fx('challenge'), subject: 'user-1');
+      final result = await verifier.registerDevice({
+        'platform': 'appAttest',
+        'keyId': fx('development.keyId'),
+        'attestation': fx('development.attestation'),
+        'challenge': fx('challenge'),
+      }, subject: 'user-1');
+      expect(result.accepted, isTrue, reason: result.problem);
+    }
+
+    Future<Map<String, Object?>> iosCheckIn(
+      int counter, {
+      Map<String, Object?>? report,
+    }) async {
+      final nonce = await verifier.issueChallenge(subject: 'user-1');
+      final payload = payloadFor(nonce, report ?? reportJson());
+      return checkInBody(
+        platform: 'appAttest',
+        payload: payload,
+        token: signAssertion(payload, counter),
+        keyId: fx('development.keyId'),
+      );
+    }
+
+    test('register once, then attested check-ins are accepted', () async {
+      await register();
+      final r1 = await verifier.verifyCheckIn(
+        await iosCheckIn(1),
+        subject: 'user-1',
+      );
+      expect(r1.decision, Decision.accept, reason: '${r1.problems}');
+      expect(r1.attested, isTrue);
+      final r2 = await verifier.verifyCheckIn(
+        await iosCheckIn(2),
+        subject: 'user-1',
+      );
+      expect(r2.decision, Decision.accept);
+    });
+
+    test('registration needs an issued challenge', () async {
+      final result = await verifier.registerDevice({
+        'platform': 'appAttest',
+        'keyId': fx('development.keyId'),
+        'attestation': fx('development.attestation'),
+        'challenge': fx('challenge'),
+      }, subject: 'user-1');
+      expect(result.accepted, isFalse);
+      expect(result.problem, contains('Challenge'));
+    });
+
+    test('a counter that does not increase is refused', () async {
+      await register();
+      await verifier.verifyCheckIn(await iosCheckIn(5), subject: 'user-1');
+      final r = await verifier.verifyCheckIn(
+        await iosCheckIn(5),
+        subject: 'user-1',
+      );
+      expect(r.decision, Decision.reject);
+      expect(r.problems.single, contains('counter'));
+    });
+
+    test('an unregistered key is refused', () async {
+      final r = await verifier.verifyCheckIn(
+        await iosCheckIn(1),
+        subject: 'user-1',
+      );
+      expect(r.problems.single, contains('Unknown App Attest key'));
+    });
+
+    test("a key is bound to the user who registered it", () async {
+      await register();
+      final nonce = await verifier.issueChallenge(subject: 'user-2');
+      final payload = payloadFor(nonce, reportJson());
+      final r = await verifier.verifyCheckIn(
+        checkInBody(
+          platform: 'appAttest',
+          payload: payload,
+          token: signAssertion(payload, 1),
+          keyId: fx('development.keyId'),
+        ),
+        subject: 'user-2',
+      );
+      expect(r.problems.single, contains('another user'));
+    });
+  });
+
+  group('policy', () {
+    test('unattested reports are at best sent for review', () {
+      final r = verifier.verifyUnattested(reportJson());
+      expect(r.decision, Decision.review);
+      expect(r.attested, isFalse);
+    });
+
+    test('outside the geofence can be made a review case', () async {
+      verifier = CheckInVerifier(
+        nonces: nonces,
+        playIntegrity: PlayIntegrityVerifier(
+          packageName: 'dev.example.checkin',
+          client: fakeGoogle,
+          clock: () => now,
+        ),
+        policy: const DecisionPolicy(outsideGeofence: Decision.review),
+      );
+      final body = await androidCheckIn(reportJson(insideGeofence: false));
+      expect(
+        (await verifier.verifyCheckIn(body, subject: 'user-1')).decision,
+        Decision.review,
+      );
+    });
+
+    test('newer report schemas are refused', () async {
+      final body = await androidCheckIn({...reportJson(), 'schemaVersion': 2});
+      final r = await verifier.verifyCheckIn(body, subject: 'user-1');
+      expect(r.decision, Decision.reject);
+      expect(r.problems.single, contains('schemaVersion'));
+    });
+  });
+}

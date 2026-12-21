@@ -1,0 +1,115 @@
+# location_integrity_server
+
+Server-side verification for check-ins from the [`location_integrity`](https://pub.dev/packages/location_integrity) Flutter package.
+
+The Flutter package scores each check-in on the device. This package lets your Dart backend check that a report really came from your app on a genuine device, unaltered and not replayed, and turns it into an **accept / review / reject** decision.
+
+- **Play Integrity (Android):** decodes standard-request tokens with Google's API and checks the request hash, package name, signing certificate, token age, and app and device verdicts.
+- **App Attest (iOS):** verifies the one-time key attestation (certificate chain to Apple's root, nonce, key id, app id, environment) and the signed assertion on each check-in (ECDSA signature, app id, increasing counter).
+- **Single-use nonces** bound to the user, so captured requests cannot be replayed.
+- **Report sanity checks:** the risk score must equal the sum of the findings' weights, and unknown schema versions are refused.
+- **Configurable decision policy** by risk level, geofence result and attestation status.
+
+Pure Dart. It runs on any Dart server (Shelf, Dart Frog, Serverpod, Cloud Run, a plain `dart:io` server).
+
+## Install
+
+```yaml
+dependencies:
+  location_integrity_server: ^0.1.0
+  googleapis_auth: ^2.0.0   # to authorize Play Integrity calls
+```
+
+## Usage
+
+```dart
+import 'package:googleapis_auth/auth_io.dart';
+import 'package:location_integrity_server/location_integrity_server.dart';
+
+final verifier = CheckInVerifier(
+  nonces: InMemoryNonceStore(),          // use your DB or Redis in production
+  keys: InMemoryAppAttestKeyStore(),     // use your DB in production
+  playIntegrity: PlayIntegrityVerifier(
+    packageName: 'com.example.app',
+    client: await clientViaServiceAccount(credentials,
+        ['https://www.googleapis.com/auth/playintegrity']),
+    certificateSha256Digests: ['AB:CD:...'],   // from Play Console
+  ),
+  appAttest: AppAttestVerifier(
+    teamId: 'ABCDE12345',
+    bundleId: 'com.example.app',
+    rootCertificatePem: appleRootPem,
+  ),
+);
+
+// GET /attest/challenge
+final challenge = await verifier.issueChallenge(subject: userId);
+
+// POST /attest/register   (iOS, once per install)
+final reg = await verifier.registerDevice(body, subject: userId);
+
+// POST /checkin
+final result = await verifier.verifyCheckIn(body, subject: userId);
+switch (result.decision) {
+  case Decision.accept: // save the check-in
+  case Decision.review: // save it and flag it for a supervisor
+  case Decision.reject: // refuse it
+}
+// Store result.report!.json with the check-in. Log result.problems, but do
+// not return them to the client.
+```
+
+A complete runnable server is in [example/server.dart](example/server.dart).
+
+### Setup values
+
+| Value | Where to get it |
+|---|---|
+| Service account credentials | Google Cloud console, for the project linked to Play Integrity |
+| `certificateSha256Digests` | Play Console → Test and release → App integrity → App signing key certificate (SHA-256) |
+| `teamId`, `bundleId` | Apple Developer account and your Xcode target |
+| `rootCertificatePem` | [Apple App Attestation Root CA](https://www.apple.com/certificateauthority/Apple_App_Attestation_Root_CA.pem). Download once and ship it with your server. |
+
+Set `allowDevelopment: true` on `AppAttestVerifier` only while testing development builds.
+
+### Production stores
+
+`InMemoryNonceStore` and `InMemoryAppAttestKeyStore` are for tests and single-instance servers. With several instances, implement `NonceStore` and `AppAttestKeyStore` on shared storage:
+
+- `NonceStore.consume` must be atomic: for example `DELETE ... RETURNING` in SQL, or `GETDEL` in Redis.
+- `AppAttestKeyStore.updateCounter` must be compare-and-set: `UPDATE keys SET count = :new WHERE key_id = :id AND count = :expected`.
+
+### Policy
+
+```dart
+CheckInVerifier(
+  ...,
+  policy: const DecisionPolicy(
+    mediumRisk: Decision.accept,          // more lenient
+    outsideGeofence: Decision.review,     // treat being outside as a review case
+    unattested: Decision.reject,          // refuse devices without attestation
+  ),
+);
+```
+
+Devices without Play Integrity or App Attest cannot attest. Send their plain `report.toJson()` and evaluate it with `verifier.verifyUnattested(reportJson)`. By default the result is at best `review`.
+
+## What this does not do
+
+- It cannot prove that the GPS fix is real. A genuine phone can run a fake-GPS app. Attestation makes the app's report hard to forge. The report's own signals catch the spoofing.
+- It does not exchange the App Attest receipt with Apple for a fraud metric. The receipt is stored in `AppAttestKey.receipt` so you can add that later.
+- It does not check Play Integrity's optional `environmentDetails` (such as app access risk). Read them from `result.playIntegrity!.payload` if you need them.
+
+## Testing
+
+The App Attest tests use a certificate chain generated to mirror Apple's (P-384 root and intermediate, P-256 credential certificate with the nonce extension), because real attestations only come from Apple devices. To regenerate it:
+
+```sh
+python3 -I tool/gen_app_attest_fixtures.py
+```
+
+Before going live, register one real device from a development build and run one check-in end to end.
+
+## License
+
+MIT

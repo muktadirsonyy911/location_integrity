@@ -1,0 +1,19 @@
+# Files kept in the repo but not needed by package users.
+# Note: .pubignore replaces .gitignore for publishing, so its rules are repeated.
+.dart_tool/
+.packages
+build/
+pubspec.lock
+coverage/
+.idea/
+*.iml
+.DS_Store
+**/ios/Pods/
+**/ios/.symlinks/
+**/android/.gradle/
+**/android/local.properties
+
+# Dev-only tooling
+setup.sh
+tool/
+.github/
