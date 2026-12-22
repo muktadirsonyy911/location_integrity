@@ -7,3 +7,4 @@
 * In-memory nonce and key stores, and interfaces for database-backed ones.
 * `PlayIntegrityVerifier.fromServiceAccount`: one-line setup from a service account JSON key.
 * `verifyCheckIn` accepts `CheckIn.toJson()` bodies from devices that could not attest (`"platform": "none"`), decided by `DecisionPolicy.unattested`.
+* `ServerChecks` and `CheckInHistoryStore`: impossible travel between a user's check-ins (across devices) and fix freshness by server time, reported in `CheckInResult.serverFindings`.

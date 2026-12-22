@@ -2,8 +2,8 @@ import 'report.dart';
 
 /// Packages of common fake-GPS apps checked on Android by default.
 ///
-/// Verify these against the Play Store before relying on them, and extend the
-/// list for your market. On Android 11+ any package you add here must also be
+/// All were listed on Google Play as fake-GPS or mock-location apps in
+/// December 2026. Apps come and go, so extend the list for your market. On Android 11+ any package you add here must also be
 /// declared in your app's `<queries>` manifest element; the defaults are
 /// already declared by this plugin's manifest.
 const List<String> defaultSpoofingPackages = [
@@ -11,6 +11,13 @@ const List<String> defaultSpoofingPackages = [
   'com.incorporateapps.fakegps.fre',
   'com.theappninjas.fakegpsjoystick',
   'com.blogspot.newapphorizons.fakegps',
+  'com.hopefactory2021.fakegpslocation',
+  'com.just4funtools.fakegpslocationprofessional',
+  'fake.gps.location.emulator',
+  'com.mobile.fakelocation',
+  'com.androidsc.fakegpsgo.pro',
+  'com.rosteam.gpsemulator',
+  'com.ninja.toolkit.pulse.fake.gps.pro',
 ];
 
 /// Tuning for [LocationIntegrity] and [LocationAnalyzer].
@@ -19,6 +26,7 @@ class IntegrityConfig {
   /// attendance and field-sales apps.
   const IntegrityConfig({
     this.maxSpeedKmh = 300,
+    this.minImpossibleTravelMeters = 250,
     this.maxAcceptableAccuracyMeters = 100,
     this.minPlausibleAccuracyMeters = 1,
     this.repeatedCoordinateCount = 5,
@@ -41,6 +49,13 @@ class IntegrityConfig {
   /// Travel faster than this between two samples is flagged as
   /// [IntegritySignal.impossibleSpeed]. GPS uncertainty is subtracted first.
   final double maxSpeedKmh;
+
+  /// [IntegritySignal.impossibleSpeed] needs at least this much movement
+  /// (after subtracting GPS uncertainty). Real GPS sometimes jumps 100–250 m
+  /// within one second; spoofed teleports are usually far larger. Chosen by
+  /// replaying 16,500 real recorded fixes, where every impossible-speed hit
+  /// was such a short jump.
+  final double minImpossibleTravelMeters;
 
   /// Samples less accurate than this are flagged as
   /// [IntegritySignal.lowAccuracy].

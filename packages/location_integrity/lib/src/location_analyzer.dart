@@ -71,7 +71,9 @@ class LocationAnalyzer {
             'Fix is ${(-elapsed).inSeconds} s older than the previous fix');
       } else if (elapsed > Duration.zero) {
         final speedKmh = _speedKmh(previous, sample, elapsed);
-        if (speedKmh > config.maxSpeedKmh) {
+        final moved = _effectiveMeters(previous, sample);
+        if (speedKmh > config.maxSpeedKmh &&
+            moved >= config.minImpossibleTravelMeters) {
           add(
               IntegritySignal.impossibleSpeed,
               'Moved at ${speedKmh.toStringAsFixed(0)} km/h since the previous '
@@ -176,12 +178,15 @@ class LocationAnalyzer {
 
   /// Speed between two samples after subtracting both accuracy radii, so
   /// ordinary GPS drift does not look like fast travel.
-  double _speedKmh(LocationSample a, LocationSample b, Duration elapsed) {
+  double _speedKmh(LocationSample a, LocationSample b, Duration elapsed) =>
+      // meters per millisecond × 3600 = km/h
+      _effectiveMeters(a, b) / elapsed.inMilliseconds * 3600;
+
+  /// Distance between two samples minus both accuracy radii.
+  double _effectiveMeters(LocationSample a, LocationSample b) {
     final distance = haversineMeters(a.coordinate, b.coordinate);
     final uncertainty = (a.accuracy ?? 0) + (b.accuracy ?? 0);
-    final effective = math.max(0.0, distance - uncertainty);
-    // meters per millisecond × 3600 = km/h
-    return effective / elapsed.inMilliseconds * 3600;
+    return math.max(0.0, distance - uncertainty);
   }
 
   /// Clears the history, for example on sign-out.

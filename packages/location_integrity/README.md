@@ -234,17 +234,33 @@ Read this before relying on the package:
 
 - **Client-side checks can be bypassed.** A skilled attacker with a rooted or jailbroken device can hide from every check here. Treat the report as a strong signal, store it with each check-in, and make final decisions on your server. For stronger guarantees, use `ReportAttestor` and verify the token on your server (see [doc/attestation.md](doc/attestation.md)).
 - **Magisk can hide or rename itself**, so a "not rooted" result is not proof.
-- **The default fake-GPS package list is small.** Review it against the apps common in your market.
+- **The default fake-GPS package list covers 11 popular apps.** Review it against the apps common in your market.
 - **Repeated identical coordinates** can be a false positive on some devices when stationary, or if you sample faster than the GPS updates. Disable the check with `repeatedCoordinateCount: 0` if needed.
 - **Speed mismatch needs a measured speed.** Some APIs return `0` when they have no speed. Pass `speed` only when it was measured (with `geolocator`, when `speedAccuracy > 0`), otherwise leave it `null` and the check is skipped.
 - **Synthetic-route detection is a heuristic.** It needs several fast, consecutive fixes, and its thresholds are strict to avoid flagging real driving. Tune or disable it with `syntheticWindow`, `syntheticMaxSpeedVariation` and `syntheticMaxBearingDeviation`.
 - **Active mock app detection** reads Android AppOps for the configured packages. Some ROMs restrict this. When it cannot be read, the result is "not active".
 - **Planar polygon math** is accurate for geofences up to a few kilometers. Polygons crossing the antimeridian are not supported.
 
+## How it is tested
+
+- **Unit tests** (`flutter test`) cover every analyzer signal, geofences, scoring, JSON and attestation flows.
+- **Real GPS traces.** `test/real_traces_test.dart` replays recorded GPX tracks through the analyzer. On 10 public OpenStreetMap traces (16,528 fixes, about 280 km of walking, cycling and driving), it produced no impossible-speed, time-travel, synthetic-route or speed-mismatch findings. The only finding was `repeatedCoordinates` on 0.53% of fixes, from stationary loggers (weight 25, below the default review threshold). Run it on your own data:
+  ```sh
+  flutter test test/real_traces_test.dart --dart-define=TRACES_DIR=/path/to/gpx
+  ```
+- **On-device integration tests** (`example/integration_test`) run the native checks on an Android emulator (Play Store image) and the iOS simulator. On Android, they also confirm active mock app detection, the automatic time setting, and Play Integrity error handling:
+  ```sh
+  cd example
+  adb shell appops set dev.muktadir.location_integrity_example android:mock_location allow
+  adb shell settings put global auto_time 0
+  flutter test integration_test --dart-define=EXPECT_EMULATOR=true \
+    --dart-define=MOCK_APP_PACKAGE=dev.muktadir.location_integrity_example \
+    --dart-define=EXPECT_AUTO_TIME_OFF=true
+  ```
+
 ## Roadmap
 
-- Server-side route analysis across check-ins (impossible travel between days or devices) in `location_integrity_server`
-- More hooking signatures and background-thread native checks
+- More hooking signatures
 
 ## Contributing
 

@@ -17,7 +17,11 @@ public class LocationIntegrityPlugin: NSObject, FlutterPlugin {
     if appAttest.handle(call, result: result) { return }
     switch call.method {
     case "checkDevice":
-      result(DeviceChecks().run())
+      // File-system and dyld scans stay off the main thread.
+      DispatchQueue.global(qos: .userInitiated).async {
+        let checks = DeviceChecks().run()
+        DispatchQueue.main.async { result(checks) }
+      }
     default:
       result(FlutterMethodNotImplemented)
     }

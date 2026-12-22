@@ -13,3 +13,6 @@
 * `LocationIntegrity.checkIn` with `AttestationOptions`: one call that verifies, registers the iOS key on first use, fetches nonces, attests, and falls back to an unattested report. `CheckIn.toJson()` is the body to send to your server.
 * `LocationSample.fromGeolocator(position.toJson())`: builds a sample from geolocator without depending on it, using speed only when it was measured.
 * `IntegrityReport.summary` and `reasons` for logs and review screens.
+* Native device checks run off the main thread on Android and iOS.
+* `minImpossibleTravelMeters` (default 250 m): short GPS jumps are no longer reported as impossible speed. Chosen by replaying 16,528 real recorded fixes; `test/real_traces_test.dart` replays your own GPX files.
+* Default fake-GPS package list extended to 11 apps, all checked against Google Play listings.

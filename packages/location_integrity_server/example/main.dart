@@ -4,7 +4,7 @@
 //   export GOOGLE_APPLICATION_CREDENTIALS=service-account.json
 //   export APPLE_TEAM_ID=ABCDE12345 APPLE_BUNDLE_ID=com.example.app
 //   export APPLE_ROOT_PEM=Apple_App_Attestation_Root_CA.pem
-//   dart run example/server.dart
+//   dart run example/main.dart
 //
 // Endpoints:
 //   GET  /attest/challenge   → {"challenge": "..."}

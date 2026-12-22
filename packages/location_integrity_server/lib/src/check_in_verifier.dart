@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'app_attest/app_attest_verifier.dart';
+import 'history.dart';
 import 'play_integrity.dart';
 import 'report.dart';
 import 'stores.dart';
@@ -33,6 +34,7 @@ class DecisionPolicy {
     this.inconsistentReport = Decision.reject,
     this.outsideGeofence,
     this.unattested = Decision.review,
+    this.serverFinding = Decision.review,
   });
 
   /// Decisions by the app's `riskLevel`.
@@ -48,6 +50,11 @@ class DecisionPolicy {
   /// For reports sent without attestation (device has no Play Integrity or
   /// App Attest), via [CheckInVerifier.verifyUnattested].
   final Decision unattested;
+
+  /// When the server's own checks find a problem: impossible travel since
+  /// the user's previous check-in, or a fix that is stale or in the future
+  /// by server time.
+  final Decision serverFinding;
 
   /// The decision for a report whose attestation (if any) was valid.
   Decision forReport(SubmittedReport report) {
@@ -76,6 +83,7 @@ class CheckInResult {
     this.report,
     this.nonce,
     this.playIntegrity,
+    this.serverFindings = const [],
   });
 
   /// What to do with the check-in.
@@ -98,6 +106,10 @@ class CheckInResult {
 
   /// The full Play Integrity verdict, on Android.
   final PlayIntegrityVerdict? playIntegrity;
+
+  /// Problems found by the server's own checks (see [ServerChecks]). Also
+  /// included in [problems].
+  final List<String> serverFindings;
 
   /// JSON form for your logs or API response. Avoid sending [problems] to
   /// clients verbatim: they help an attacker tune their spoofing.
@@ -153,8 +165,12 @@ class CheckInVerifier {
     this.playIntegrity,
     this.appAttest,
     this.keys,
+    this.history,
+    this.serverChecks = const ServerChecks(),
     this.policy = const DecisionPolicy(),
-  }) : assert(
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now,
+       assert(
          appAttest == null || keys != null,
          'App Attest needs an AppAttestKeyStore',
        );
@@ -171,8 +187,17 @@ class CheckInVerifier {
   /// Registered App Attest keys.
   final AppAttestKeyStore? keys;
 
+  /// Each user's latest check-in, for impossible travel across check-ins
+  /// and devices. `null` skips that check.
+  final CheckInHistoryStore? history;
+
+  /// The server-side checks to run.
+  final ServerChecks serverChecks;
+
   /// How outcomes map to decisions.
   final DecisionPolicy policy;
+
+  final DateTime Function() _clock;
 
   /// Issues a challenge for a check-in or device registration.
   Future<String> issueChallenge({String? subject}) =>
@@ -258,18 +283,23 @@ class CheckInVerifier {
         return reject('Malformed unattested check-in');
       }
       final result = verifyUnattested(report);
+      final parsed = result.report;
+      if (parsed == null) return result;
       final reason = body['reason'];
-      return reason is String
-          ? CheckInResult(
-              decision: result.decision,
-              attested: false,
-              problems: [
-                'Report is not attested ($reason)',
-                ...result.problems.skip(1),
-              ],
-              report: result.report,
-            )
-          : result;
+      return _withServerChecks(
+        CheckInResult(
+          decision: result.decision,
+          attested: false,
+          problems: [
+            reason is String
+                ? 'Report is not attested ($reason)'
+                : 'Report is not attested',
+            ...result.problems.skip(1),
+          ],
+          report: parsed,
+        ),
+        subject: subject,
+      );
     }
 
     final payload = body['payload'];
@@ -380,15 +410,54 @@ class CheckInVerifier {
         );
     }
 
-    // 5. Attestation passed: decide on the report's content.
+    // 5. Attestation passed: decide on the report's content, then run the
+    // server's own checks.
+    return _withServerChecks(
+      CheckInResult(
+        decision: policy.forReport(report),
+        attested: true,
+        problems: _reportProblems(report),
+        platform: platform,
+        report: report,
+        nonce: nonce,
+        playIntegrity: verdict,
+      ),
+      subject: subject,
+    );
+  }
+
+  /// Adds [ServerChecks] findings to [result] and records the check-in in
+  /// [history] unless it is rejected.
+  Future<CheckInResult> _withServerChecks(
+    CheckInResult result, {
+    String? subject,
+  }) async {
+    final sample = result.report?.sample;
+    if (sample == null) return result;
+    final store = history;
+    final previous = store != null && subject != null
+        ? await store.latest(subject)
+        : null;
+    final findings = serverChecks.evaluate(
+      sample,
+      now: _clock(),
+      previous: previous,
+    );
+    final decision = findings.isEmpty
+        ? result.decision
+        : result.decision.max(policy.serverFinding);
+    if (store != null && subject != null && decision != Decision.reject) {
+      await store.save(subject, CheckInRecord.fromSample(sample));
+    }
     return CheckInResult(
-      decision: policy.forReport(report),
-      attested: true,
-      problems: _reportProblems(report),
-      platform: platform,
-      report: report,
-      nonce: nonce,
-      playIntegrity: verdict,
+      decision: decision,
+      attested: result.attested,
+      problems: [...findings, ...result.problems],
+      platform: result.platform,
+      report: result.report,
+      nonce: result.nonce,
+      playIntegrity: result.playIntegrity,
+      serverFindings: findings,
     );
   }
 

@@ -16,5 +16,12 @@
         <package android:name="com.incorporateapps.fakegps.fre" />
         <package android:name="com.theappninjas.fakegpsjoystick" />
         <package android:name="com.blogspot.newapphorizons.fakegps" />
+        <package android:name="com.hopefactory2021.fakegpslocation" />
+        <package android:name="com.just4funtools.fakegpslocationprofessional" />
+        <package android:name="fake.gps.location.emulator" />
+        <package android:name="com.mobile.fakelocation" />
+        <package android:name="com.androidsc.fakegpsgo.pro" />
+        <package android:name="com.rosteam.gpsemulator" />
+        <package android:name="com.ninja.toolkit.pulse.fake.gps.pro" />
     </queries>
 </manifest>

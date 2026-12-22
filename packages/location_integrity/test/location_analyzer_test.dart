@@ -46,6 +46,23 @@ void main() {
     expect(signals(findings), contains(IntegritySignal.impossibleSpeed));
   });
 
+  test('a short GPS jump is not impossible speed, a long one is', () {
+    // ~110 m in 1 s (400 km/h) with no accuracy: a typical GPS glitch.
+    analyzer.analyze(sample(23.8103, 90.4125, Duration.zero, accuracy: 0.0 + 2),
+        now: t0);
+    const later = Duration(seconds: 1);
+    var findings = analyzer.analyze(
+        sample(23.8113, 90.4125, later, accuracy: 2),
+        now: t0.add(later));
+    expect(signals(findings), isNot(contains(IntegritySignal.impossibleSpeed)));
+
+    // ~1.1 km in 2 s is still flagged.
+    const later2 = Duration(seconds: 3);
+    findings = analyzer.analyze(sample(23.8213, 90.4125, later2, accuracy: 2),
+        now: t0.add(later2));
+    expect(signals(findings), contains(IntegritySignal.impossibleSpeed));
+  });
+
   test('GPS drift within accuracy is not treated as speed', () {
     analyzer.analyze(sample(23.8103, 90.4125, Duration.zero, accuracy: 30),
         now: t0);

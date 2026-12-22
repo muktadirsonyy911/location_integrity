@@ -45,6 +45,8 @@ void main() {
         clock: () => now,
       ),
       appAttest: appAttestVerifier(),
+      history: InMemoryCheckInHistoryStore(),
+      clock: () => now,
     );
   });
 
@@ -278,6 +280,125 @@ void main() {
         subject: 'user-2',
       );
       expect(r.problems.single, contains('another user'));
+    });
+  });
+
+  group('server checks', () {
+    Future<CheckInResult> checkInAt(
+      double lat,
+      double lng,
+      DateTime fixTime, {
+      DateTime? serverNow,
+      String subject = 'user-1',
+    }) async {
+      final report = reportJson();
+      (report['sample']! as Map<String, Object?>)
+        ..['lat'] = lat
+        ..['lng'] = lng
+        ..['timestamp'] = fixTime.toIso8601String();
+      verifier = CheckInVerifier(
+        nonces: nonces,
+        playIntegrity: PlayIntegrityVerifier(
+          packageName: 'dev.example.checkin',
+          client: fakeGoogle,
+          clock: () => now,
+        ),
+        history: verifier.history,
+        clock: () => serverNow ?? fixTime,
+      );
+      return verifier.verifyCheckIn(
+        await androidCheckIn(report, subject: subject),
+        subject: subject,
+      );
+    }
+
+    test('impossible travel between check-ins is sent for review', () async {
+      // Dhaka, then Chattogram (~215 km) 20 minutes later, even from a
+      // different, clean device: each report alone looks fine.
+      final first = await checkInAt(23.8103, 90.4125, now);
+      expect(first.decision, Decision.accept);
+
+      final second = await checkInAt(
+        22.3569,
+        91.7832,
+        now.add(const Duration(minutes: 20)),
+      );
+      expect(second.decision, Decision.review);
+      expect(second.serverFindings.single, contains('since the previous'));
+      expect(second.problems.first, second.serverFindings.single);
+    });
+
+    test('a plausible trip is accepted', () async {
+      await checkInAt(23.8103, 90.4125, now);
+      // ~215 km in 5 hours.
+      final r = await checkInAt(
+        22.3569,
+        91.7832,
+        now.add(const Duration(hours: 5)),
+      );
+      expect(r.decision, Decision.accept);
+      expect(r.serverFindings, isEmpty);
+    });
+
+    test('users are tracked separately', () async {
+      await checkInAt(23.8103, 90.4125, now, subject: 'user-1');
+      final r = await checkInAt(
+        22.3569,
+        91.7832,
+        now.add(const Duration(minutes: 1)),
+        subject: 'user-2',
+      );
+      expect(r.serverFindings, isEmpty);
+    });
+
+    test('a fix that is old by server time is flagged', () async {
+      final r = await checkInAt(
+        23.81,
+        90.41,
+        now,
+        serverNow: now.add(const Duration(hours: 1)),
+      );
+      expect(r.decision, Decision.review);
+      expect(r.serverFindings.single, contains('old by server time'));
+    });
+
+    test('a fix from the future by server time is flagged', () async {
+      final r = await checkInAt(
+        23.81,
+        90.41,
+        now,
+        serverNow: now.subtract(const Duration(minutes: 30)),
+      );
+      expect(r.serverFindings.single, contains('future'));
+    });
+
+    test('rejected check-ins do not become the reference point', () async {
+      await checkInAt(23.8103, 90.4125, now);
+      // A high-risk report far away is rejected...
+      final report = reportJson(
+        level: 'high',
+        findings: [
+          {'signal': 'mockAppActive', 'weight': 60, 'message': 'mock app'},
+        ],
+      );
+      (report['sample']! as Map<String, Object?>)
+        ..['lat'] = 22.3569
+        ..['lng'] = 91.7832
+        ..['timestamp'] = now
+            .add(const Duration(minutes: 10))
+            .toIso8601String();
+      final rejected = await verifier.verifyCheckIn(
+        await androidCheckIn(report),
+        subject: 'user-1',
+      );
+      expect(rejected.decision, Decision.reject);
+      // ...so a later check-in near Dhaka is still compared with Dhaka.
+      final r = await checkInAt(
+        23.8110,
+        90.4130,
+        now.add(const Duration(minutes: 30)),
+      );
+      expect(r.serverFindings, isEmpty);
     });
   });
 

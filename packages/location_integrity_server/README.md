@@ -9,6 +9,7 @@ The Flutter package scores each check-in on the device. This package lets your D
 - **Play Integrity (Android):** decodes standard-request tokens with Google's API and checks the request hash, package name, signing certificate, token age, and app and device verdicts.
 - **App Attest (iOS):** verifies the one-time key attestation (certificate chain to Apple's root, nonce, key id, app id, environment) and the signed assertion on each check-in (ECDSA signature, app id, increasing counter).
 - **Single-use nonces** bound to the user, so captured requests cannot be replayed.
+- **Server-side checks the phone cannot fake:** impossible travel between a user's check-ins (even from different devices, which catches someone checking in for a colleague), and fix times compared with the server's own clock.
 - **Report sanity checks:** the risk score must equal the sum of the findings' weights, and unknown schema versions are refused.
 - **Configurable decision policy** by risk level, geofence result and attestation status.
 
@@ -32,6 +33,7 @@ import 'package:location_integrity_server/location_integrity_server.dart';
 final verifier = CheckInVerifier(
   nonces: InMemoryNonceStore(),         // use your DB or Redis with several instances
   keys: InMemoryAppAttestKeyStore(),    // use your DB with several instances
+  history: InMemoryCheckInHistoryStore(), // optional: impossible travel across check-ins
   playIntegrity: await PlayIntegrityVerifier.fromServiceAccount(
     packageName: 'com.example.app',
     serviceAccountJson: await File('service-account.json').readAsString(),
@@ -66,7 +68,7 @@ switch (result.decision) {
 
 Store `result.report!.json` with the check-in for auditing. Log `result.problems`, but do not send them to the app.
 
-A complete runnable server is in [example/server.dart](example/server.dart).
+A complete runnable server is in [example/main.dart](example/main.dart).
 
 ### Setup values
 
@@ -85,6 +87,18 @@ Set `allowDevelopment: true` on `AppAttestVerifier` only while testing developme
 
 - `NonceStore.consume` must be atomic: for example `DELETE ... RETURNING` in SQL, or `GETDEL` in Redis.
 - `AppAttestKeyStore.updateCounter` must be compare-and-set: `UPDATE keys SET count = :new WHERE key_id = :id AND count = :expected`.
+
+### Server-side checks
+
+With a `history` store, each check-in is compared with the same user's previous one. Travel faster than `ServerChecks.maxSpeedKmh` (300 km/h by default, after subtracting GPS accuracy) is flagged. Fixes that are more than 10 minutes old, or in the future, by the server's clock are flagged too. Findings appear in `result.serverFindings` and send the check-in to review by default (`DecisionPolicy.serverFinding`). Rejected check-ins are not stored, so they never become the reference point.
+
+```dart
+CheckInVerifier(
+  ...,
+  history: myHistoryStore,                                 // implements CheckInHistoryStore
+  serverChecks: const ServerChecks(maxSpeedKmh: 150, maxSampleAge: Duration(hours: 1)),
+);
+```
 
 ### Policy
 

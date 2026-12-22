@@ -6,6 +6,7 @@ library;
 
 export 'src/app_attest/app_attest_verifier.dart';
 export 'src/check_in_verifier.dart';
+export 'src/history.dart';
 export 'src/play_integrity.dart';
 export 'src/report.dart';
 export 'src/stores.dart';

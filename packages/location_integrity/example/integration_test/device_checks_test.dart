@@ -13,6 +13,12 @@ import 'package:location_integrity/location_integrity.dart';
 
 const _expectEmulator = String.fromEnvironment('EXPECT_EMULATOR');
 
+// Android setting checks, prepared with adb before the run (see README):
+//   adb shell appops set <package> android:mock_location allow
+//   adb shell settings put global auto_time 0
+const _mockAppPackage = String.fromEnvironment('MOCK_APP_PACKAGE');
+const _expectAutoTimeOff = String.fromEnvironment('EXPECT_AUTO_TIME_OFF');
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -98,4 +104,33 @@ void main() {
       expect(platform, AttestationPlatform.appAttest);
     }
   });
+
+  testWidgets('the selected mock location app is detected', (_) async {
+    final device = await LocationIntegrity(
+      config: const IntegrityConfig(spoofingPackages: [_mockAppPackage]),
+    ).checkDevice();
+    expect(device.spoofingApps, [_mockAppPackage]);
+    expect(device.activeMockApps, [_mockAppPackage],
+        reason: 'details: ${device.details}');
+  }, skip: _mockAppPackage.isEmpty);
+
+  testWidgets('automatic date and time setting is read', (_) async {
+    final device = await LocationIntegrity().checkDevice();
+    expect(device.isAutoTimeDisabled, _expectAutoTimeOff == 'true');
+  }, skip: _expectAutoTimeOff.isEmpty);
+
+  testWidgets('Play Integrity failures come back as AttestationException',
+      (_) async {
+    final report = await LocationIntegrity().verify(LocationSample(
+        latitude: 23.81, longitude: 90.41, timestamp: DateTime.now()));
+    try {
+      // Project number 1 is not linked to this app, so Google refuses it.
+      await ReportAttestor(cloudProjectNumber: 1).attest(report, nonce: 'n');
+      fail('Expected an AttestationException');
+    } on AttestationException catch (e) {
+      // ignore: avoid_print
+      print('Play Integrity refused as expected: $e');
+      expect(e.platformCode, isA<int>());
+    }
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
 }
