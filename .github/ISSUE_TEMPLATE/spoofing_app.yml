@@ -1,0 +1,22 @@
+name: Fake-GPS app not detected
+description: Suggest a spoofing app for the default package list
+labels: [spoofing-app]
+body:
+  - type: input
+    id: package
+    attributes:
+      label: Package name
+      placeholder: com.example.fakegps
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Google Play or website link
+    validations:
+      required: true
+  - type: input
+    id: market
+    attributes:
+      label: Where is it common?
+      placeholder: Bangladesh, India, Indonesia...

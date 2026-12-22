@@ -1,6 +1,10 @@
 # location_integrity
 
 [![CI](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml/badge.svg)](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml)
+[![pub](https://img.shields.io/pub/v/location_integrity.svg)](https://pub.dev/packages/location_integrity)
+[![likes](https://img.shields.io/pub/likes/location_integrity)](https://pub.dev/packages/location_integrity/score)
+[![pub points](https://img.shields.io/pub/points/location_integrity)](https://pub.dev/packages/location_integrity/score)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/muktadirsonyy911/location_integrity/blob/main/LICENSE)
 
 Detect fake GPS check-ins in Flutter field-force, attendance and delivery apps.
 
@@ -13,6 +17,13 @@ Highlights:
 - **Attestation of the report itself.** Each report can be bound to a Play Integrity (Android) or App Attest (iOS) token that covers a hash of that exact report and a single-use server nonce. Your server can then check that this specific check-in came from your app on a genuine device and was not altered or replayed.
 - **Explainable and auditable.** Each finding has a weight and a reason, and `report.toJson()` gives a versioned payload for your backend.
 - **No permissions, no location plugin lock-in.** You pass in fixes from `geolocator` or anything else.
+
+<p>
+  <img src="https://raw.githubusercontent.com/muktadirsonyy911/location_integrity/main/packages/location_integrity/doc/screenshots/1_normal.png" width="160" alt="Normal walk, risk score 0">
+  <img src="https://raw.githubusercontent.com/muktadirsonyy911/location_integrity/main/packages/location_integrity/doc/screenshots/2_teleport.png" width="160" alt="Teleport flagged">
+  <img src="https://raw.githubusercontent.com/muktadirsonyy911/location_integrity/main/packages/location_integrity/doc/screenshots/3_joystick.png" width="160" alt="Joystick spoofer flagged">
+  <img src="https://raw.githubusercontent.com/muktadirsonyy911/location_integrity/main/packages/location_integrity/doc/screenshots/4_clock.png" width="160" alt="Clock tampering flagged">
+</p>
 
 ## How it compares
 
@@ -283,7 +294,7 @@ Read this before relying on the package:
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `flutter analyze` and `flutter test` before opening a PR.
+Issues and pull requests are welcome, especially **false-positive reports** and **new fake-GPS apps** from your market. See [CONTRIBUTING.md](https://github.com/muktadirsonyy911/location_integrity/blob/main/CONTRIBUTING.md). If this package helps you, a 👍 on pub.dev or a ⭐ on GitHub helps others find it.
 
 ## License
 

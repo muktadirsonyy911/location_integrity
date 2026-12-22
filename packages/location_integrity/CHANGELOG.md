@@ -1,3 +1,8 @@
+## 0.1.2
+
+* Screenshots on pub.dev, badges, and contribution guide.
+* Example app: switch to include or skip device checks.
+
 ## 0.1.1
 
 * README: "How it compares" section.

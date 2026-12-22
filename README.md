@@ -11,6 +11,13 @@ Detect fake GPS check-ins in Flutter field-force, attendance and delivery apps, 
 
 How they fit together: [packages/location_integrity/doc/attestation.md](packages/location_integrity/doc/attestation.md).
 
+<p>
+  <img src="packages/location_integrity/doc/screenshots/1_normal.png" width="160" alt="Normal walk, risk score 0">
+  <img src="packages/location_integrity/doc/screenshots/2_teleport.png" width="160" alt="Teleport flagged">
+  <img src="packages/location_integrity/doc/screenshots/3_joystick.png" width="160" alt="Joystick spoofer flagged">
+  <img src="packages/location_integrity/doc/screenshots/4_clock.png" width="160" alt="Clock tampering flagged">
+</p>
+
 ## What makes it different
 
 Mock-location flags and Play Integrity / App Attest wrappers already exist on pub.dev. This project adds the parts an attendance system needs on top of them:
@@ -28,6 +35,10 @@ See [How it compares](packages/location_integrity#how-it-compares).
 cd packages/location_integrity && flutter test
 cd packages/location_integrity_server && dart test
 ```
+
+## Contributing
+
+False-positive reports, new fake-GPS apps and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

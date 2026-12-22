@@ -1,0 +1,38 @@
+name: False positive
+description: A genuine check-in was flagged
+labels: [false-positive]
+body:
+  - type: dropdown
+    id: signal
+    attributes:
+      label: Signal
+      options: [impossibleSpeed, timeTravel, clockTampering, speedMismatch, syntheticMovement, staleSample, repeatedCoordinates, suspiciousAccuracy, lowAccuracy, mockLocation, rootedDevice, emulator, hookingFramework, spoofingAppInstalled, mockAppActive, autoTimeDisabled, debuggerAttached, developerMode, other]
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS
+      placeholder: Samsung Galaxy A14, Android 14
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What was the user doing?
+      placeholder: Walking into the office, riding a bus, indoors with weak GPS...
+    validations:
+      required: true
+  - type: textarea
+    id: json
+    attributes:
+      label: Report JSON
+      description: Output of report.toJson(). Remove personal data; rounding coordinates to 3 decimals is fine.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: 0.1.1
+    validations:
+      required: true

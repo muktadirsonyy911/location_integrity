@@ -1,9 +1,20 @@
 name: location_integrity
 description: Detect fake GPS, impossible travel, spoofing apps and compromised devices in Flutter field-force and attendance apps, with a weighted risk score.
-version: 0.1.1
+version: 0.1.2
 homepage: https://github.com/muktadirsonyy911/location_integrity
 repository: https://github.com/muktadirsonyy911/location_integrity/tree/main/packages/location_integrity
 issue_tracker: https://github.com/muktadirsonyy911/location_integrity/issues
+screenshots:
+  - description: A normal walk into the office gets a risk score of 0.
+    path: doc/screenshots/1_normal.png
+  - description: Chattogram to Dhaka in 2 minutes is flagged as impossible speed.
+    path: doc/screenshots/2_teleport.png
+  - description: A joystick spoofer is caught by route analysis, with no mock flag.
+    path: doc/screenshots/3_joystick.png
+  - description: A phone clock set back 45 minutes is flagged as clock tampering.
+    path: doc/screenshots/4_clock.png
+  - description: Device checks add mock location, emulator and developer mode signals.
+    path: doc/screenshots/5_device_checks.png
 topics:
   - location
   - security

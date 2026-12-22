@@ -5,6 +5,7 @@
 build/
 pubspec.lock
 coverage/
+doc/api/
 .idea/
 *.iml
 .DS_Store

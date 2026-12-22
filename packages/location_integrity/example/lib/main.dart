@@ -11,6 +11,7 @@ class ExampleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'location_integrity',
+        debugShowCheckedModeBanner: false,
         theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
         home: const DemoPage(),
       );
@@ -34,6 +35,7 @@ class _DemoPageState extends State<DemoPage> {
 
   IntegrityReport? _report;
   String _label = 'Tap a scenario';
+  bool _deviceChecks = true;
 
   // In a real app, build samples from your location plugin, e.g. geolocator:
   //   LocationSample.fromGeolocator(position.toJson())
@@ -42,7 +44,8 @@ class _DemoPageState extends State<DemoPage> {
     _integrity.reset();
     IntegrityReport? report;
     for (final s in samples) {
-      report = await _integrity.verify(s, geofence: _office);
+      report = await _integrity.verify(s,
+          geofence: _office, includeDeviceChecks: _deviceChecks);
     }
     setState(() {
       _label = label;
@@ -106,14 +109,22 @@ class _DemoPageState extends State<DemoPage> {
             FilledButton(
                 onPressed: _clockBack, child: const Text('Clock set back')),
           ]),
-          const SizedBox(height: 24),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Include device checks'),
+            subtitle: const Text('Root, emulator, hooking, fake-GPS apps'),
+            value: _deviceChecks,
+            onChanged: (v) => setState(() => _deviceChecks = v),
+          ),
+          const SizedBox(height: 8),
           Text(_label, style: Theme.of(context).textTheme.titleMedium),
           if (report != null) ...[
             const SizedBox(height: 12),
             _ScoreCard(report: report),
             const SizedBox(height: 12),
             Text('Inside office geofence: ${report.insideGeofence}'),
-            Text('Device checks available: ${report.device?.available}'),
+            if (report.device case final device?)
+              Text('Device checks available: ${device.available}'),
             const Divider(height: 32),
             if (report.findings.isEmpty) const Text('No findings ✅'),
             for (final f in report.findings)
