@@ -1,3 +1,7 @@
+## 0.1.1
+
+* README: "How it compares" section.
+
 ## 0.1.0
 
 * Initial release.

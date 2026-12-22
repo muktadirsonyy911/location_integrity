@@ -14,6 +14,25 @@ Highlights:
 - **Explainable and auditable.** Each finding has a weight and a reason, and `report.toJson()` gives a versioned payload for your backend.
 - **No permissions, no location plugin lock-in.** You pass in fixes from `geolocator` or anything else.
 
+## How it compares
+
+Several good packages already cover parts of this problem. This one is built from these parts for one job, deciding whether an attendance or field-visit check-in can be trusted:
+
+| | Mock-location packages (e.g. `detect_fake_location`, `fake_gps_detector`) | Integrity packages (e.g. `device_integrity`, `app_attest`) | `location_integrity` |
+|---|:-:|:-:|:-:|
+| Mock location flag | ✓ | | ✓ |
+| Route analysis over time (impossible speed, synthetic routes, speed mismatch, time travel) | | | ✓ |
+| Clock tampering signals | | | ✓ |
+| Fake-GPS app that is *currently selected* as the mock location app (Android) | | | ✓ |
+| Root, emulator and hooking checks | some | | ✓ |
+| Play Integrity / App Attest tokens | | ✓ | ✓ |
+| Token bound to the hash of the location report and a server nonce | | | ✓ |
+| Pure-Dart server verifier, App Attest included ([`location_integrity_server`](https://pub.dev/packages/location_integrity_server)) | | | ✓ |
+| Geofences, 0–100 risk score, readable reasons and JSON audit log | | | ✓ |
+| False-positive rate measured on real GPS traces ([details](#how-it-is-tested)) | | | ✓ |
+
+Based on the packages' pub.dev pages in December 2026. If you only need a single mock-location flag, a smaller package is enough. If a package here is described wrongly, please [open an issue](https://github.com/muktadirsonyy911/location_integrity/issues).
+
 ## Quick start
 
 ### 1. Install

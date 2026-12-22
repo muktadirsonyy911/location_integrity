@@ -11,6 +11,17 @@ Detect fake GPS check-ins in Flutter field-force, attendance and delivery apps, 
 
 How they fit together: [packages/location_integrity/doc/attestation.md](packages/location_integrity/doc/attestation.md).
 
+## What makes it different
+
+Mock-location flags and Play Integrity / App Attest wrappers already exist on pub.dev. This project adds the parts an attendance system needs on top of them:
+
+- analysis of the route over time, not just one fix
+- the fake-GPS app currently selected for mock locations
+- attestation bound to the location report itself
+- a pure-Dart server verifier, including App Attest
+
+See [How it compares](packages/location_integrity#how-it-compares).
+
 ## Development
 
 ```sh
