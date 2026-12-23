@@ -1,3 +1,9 @@
+## 0.1.4
+
+* Web, macOS, Windows and Linux support. Route analysis, geofences, clock checks, scoring and JSON run on every platform; device checks report `available: false` and check-ins are sent unattested where there is no native side.
+* Fix: on the web, `verify` and `checkDevice` no longer wait on a platform channel that nothing answers.
+* Tests also run in Chrome, including the shared test vectors.
+
 ## 0.1.3
 
 * iOS privacy manifest: declare `UserDefaults` access (reason CA92.1). App Attest stores its key id there; without the declaration App Store Connect can flag the build.

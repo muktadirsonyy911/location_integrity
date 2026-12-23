@@ -6,7 +6,7 @@
 [![pub points](https://img.shields.io/pub/points/location_integrity)](https://pub.dev/packages/location_integrity/score)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/muktadirsonyy911/location_integrity/blob/main/LICENSE)
 
-Detect fake GPS check-ins in Flutter field-force, attendance and delivery apps.
+Detect fake GPS check-ins in Flutter field-force, attendance and delivery apps. Runs on Android, iOS, web, macOS, Windows and Linux.
 
 Device security packages tell you whether the *phone* looks tampered with. `location_integrity` asks a narrower question: **is this check-in believable?** It looks at each fix and at the route over time, catches tricks used in attendance fraud (fake-GPS joystick apps, teleporting, setting the clock back), and adds native device checks as supporting signals. Everything is combined into one **0–100 risk score**, and every finding comes with a readable reason you can store with the check-in and send to your server as JSON.
 
@@ -208,6 +208,8 @@ Being outside a geofence is reported in `insideGeofence` and does **not** raise 
 
 ## All checks
 
+Web, macOS, Windows and Linux run every **Dart** check below (route analysis, geofences, clock checks, scoring and JSON), so a web attendance portal or a desktop kiosk gets the same findings and scores as the phone apps. Native device checks and attestation exist only on Android and iOS; elsewhere `report.device.available` is `false` and `checkIn` sends the report unattested, which your server can send for review.
+
 | Check | Android | iOS | Where it runs |
 |---|:---:|:---:|---|
 | Mock location flag (from your location plugin) | ✅ | ✅ | Dart |
@@ -243,6 +245,10 @@ No permissions are needed. Attestation uses Play Integrity, which needs a Google
 </queries>
 ```
 
+### Web, macOS, Windows, Linux
+
+No setup. Browsers do not report mock locations, so `isMocked` stays `null`; all other Dart checks apply.
+
 ### iOS
 
 To enable the jailbreak URL-scheme check, add to `Info.plist`:
@@ -273,7 +279,8 @@ Read this before relying on the package:
 
 ## How it is tested
 
-- **Unit tests** (`flutter test`) cover every analyzer signal, geofences, scoring, JSON and attestation flows.
+- **Unit tests** (`flutter test`) cover every analyzer signal, geofences, scoring, JSON and attestation flows. They also run in Chrome (`flutter test --platform chrome`), so the web build is checked against the same results.
+- **Shared test vectors** ([spec/](https://github.com/muktadirsonyy911/location_integrity/tree/main/spec)) generated from this package are reproduced exactly by the native [Android](https://github.com/muktadirsonyy911/location_integrity/tree/main/native/android) and [iOS](https://github.com/muktadirsonyy911/location_integrity/tree/main/native/ios) libraries and by the web build.
 - **Real GPS traces.** `test/real_traces_test.dart` replays recorded GPX tracks through the analyzer. On 10 public OpenStreetMap traces (16,528 fixes, about 280 km of walking, cycling and driving), it produced no impossible-speed, time-travel, synthetic-route or speed-mismatch findings. The only finding was `repeatedCoordinates` on 0.53% of fixes, from stationary loggers (weight 25, below the default review threshold). Run it on your own data:
   ```sh
   flutter test test/real_traces_test.dart --dart-define=TRACES_DIR=/path/to/gpx

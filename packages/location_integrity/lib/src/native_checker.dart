@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'device_integrity.dart';
@@ -18,10 +19,19 @@ class MethodChannelNativeChecker implements NativeChecker {
   static const MethodChannel channel =
       MethodChannel('dev.muktadir/location_integrity');
 
+  /// Whether this platform has the native checks: Android and iOS only.
+  /// Elsewhere (web, macOS, Windows, Linux) nothing answers the channel,
+  /// and on the web a call would never complete, so it is not made.
+  static bool get isSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   @override
   Future<DeviceIntegrity> checkDevice({
     List<String> spoofingPackages = const [],
   }) async {
+    if (!isSupported) return DeviceIntegrity.unavailable;
     final raw = await channel.invokeMapMethod<String, Object?>(
       'checkDevice',
       {'spoofingPackages': spoofingPackages},
