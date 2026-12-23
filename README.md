@@ -2,13 +2,17 @@
 
 [![CI](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml/badge.svg)](https://github.com/muktadirsonyy911/location_integrity/actions/workflows/ci.yml)
 
-Detect fake GPS check-ins in Flutter field-force, attendance and delivery apps, and verify them on your server.
+Detect fake GPS check-ins in field-force, attendance and delivery apps (Flutter, native Android and native iOS), and verify them on your server.
 
 | Package | What it does | |
 |---|---|---|
 | [`location_integrity`](packages/location_integrity) | Flutter plugin. Scores each check-in on the device (mock location, impossible travel, synthetic routes, clock tampering, root/jailbreak and more) and attests the report with Play Integrity or App Attest. | [![pub](https://img.shields.io/pub/v/location_integrity.svg)](https://pub.dev/packages/location_integrity) |
 | [`location_integrity_server`](packages/location_integrity_server) | Pure Dart. Verifies the attested reports on your backend and returns accept / review / reject. | [![pub](https://img.shields.io/pub/v/location_integrity_server.svg)](https://pub.dev/packages/location_integrity_server) |
+| [`native/android`](native/android) | Native Android library for **Kotlin and Java** apps: the same detection and Play Integrity binding. | Source (Maven Central planned) |
+| [`native/ios`](native/ios) | Native iOS library for **Swift** apps: the same detection and App Attest binding. | Swift Package Manager |
 | [`services/verifier`](services/verifier) | Docker service. Runs the server package behind a small HTTP API, so backends in **Node.js, PHP, Python, Java or Go** get accept / review / reject with one call. | Docker |
+
+The Dart, Kotlin and Swift libraries give identical findings, scores and JSON. All three must pass the same test vectors in [spec/](spec), and CI checks the check-in bodies that each native library produces against the server.
 
 How they fit together: [packages/location_integrity/doc/attestation.md](packages/location_integrity/doc/attestation.md).
 
@@ -35,6 +39,8 @@ See [How it compares](packages/location_integrity#how-it-compares).
 ```sh
 cd packages/location_integrity && flutter test
 cd packages/location_integrity_server && dart test
+cd native/android && ./gradlew :location-integrity:testDebugUnitTest
+swift test        # native iOS library, from the repository root
 ```
 
 ## Contributing

@@ -1,0 +1,60 @@
+{
+  "attested" : {
+    "keyId" : "hGieve7XwMieDL4fsWpcuNjCDTWsZMVvqdij1EEMfvM=",
+    "payload" : "{\"nonce\":\"ios-nonce-1\",\"report\":{\"checkedAt\":\"2026-01-01T09:00:00.000Z\",\"device\":{\"activeMockApps\":[],\"available\":true,\"details\":[],\"isAutoTimeDisabled\":false,\"isDebuggerAttached\":false,\"isDeveloperMode\":false,\"isEmulator\":false,\"isHooked\":false,\"isRooted\":false,\"spoofingApps\":[]},\"findings\":[],\"riskLevel\":\"low\",\"riskScore\":0,\"sample\":{\"accuracy\":8,\"lat\":23.810300000000002,\"lng\":90.412499999999994,\"timestamp\":\"2026-01-01T09:00:00.000Z\"},\"schemaVersion\":1,\"trusted\":true}}",
+    "platform" : "appAttest",
+    "requestHash" : "rutQarAmordElqx_uKp7gy0eiQZYBZsHScC5MU7QORI",
+    "token" : "omlzaWduYXR1cmVYRzBFAiEAzngur\/vqhV\/boKZpt76LcbR5DV8sjxptOJTUSI5FpGACIDuTxE+WB\/pZtEoLec2ukph\/FaUswPMNfYZtXXvXDKZAcWF1dGhlbnRpY2F0b3JEYXRhWCVnczOczM6kMJldRRzPJnJl736yCi4+jQVfUA\/ywui6TUAAAAAB"
+  },
+  "attestedHighRisk" : {
+    "keyId" : "hGieve7XwMieDL4fsWpcuNjCDTWsZMVvqdij1EEMfvM=",
+    "payload" : "{\"nonce\":\"ios-nonce-2\",\"report\":{\"checkedAt\":\"2026-01-01T09:00:00.000Z\",\"device\":{\"activeMockApps\":[],\"available\":true,\"details\":[],\"isAutoTimeDisabled\":false,\"isDebuggerAttached\":false,\"isDeveloperMode\":false,\"isEmulator\":false,\"isHooked\":false,\"isRooted\":false,\"spoofingApps\":[]},\"findings\":[{\"message\":\"The platform flagged this fix as a mock location\",\"signal\":\"mockLocation\",\"weight\":60}],\"riskLevel\":\"high\",\"riskScore\":60,\"sample\":{\"accuracy\":8,\"isMocked\":true,\"lat\":23.810400000000001,\"lng\":90.412599999999998,\"timestamp\":\"2026-01-01T09:00:00.000Z\"},\"schemaVersion\":1,\"trusted\":false}}",
+    "platform" : "appAttest",
+    "requestHash" : "Cw2iofHPHah41v3HNXLjLs7v_AUE-DvwgFrLoIWfIug",
+    "token" : "omlzaWduYXR1cmVYRjBEAiBFJpRDSIlasaKBBte82676\/ulcKt+akO+u49zQnNZipwIgcfhU8vEqoDbQshTtcu29nmzE6M8gyBK7jc8iAoxcRYhxYXV0aGVudGljYXRvckRhdGFYJWdzM5zMzqQwmV1FHM8mcmXvfrIKLj6NBV9QD\/LC6LpNQAAAAAI="
+  },
+  "registration" : {
+    "attestation" : "o2NmbXRvYXBwbGUtYXBwYXR0ZXN0Z2F0dFN0bXSiY3g1Y4JZAe0wggHpMIIBbqADAgECAgEKMAoGCCqGSM49BAMCMBcxFTATBgNVBAMMDGludGVybWVkaWF0ZTAeFw0yNjEyMjExOTIyMTNaFw0zNjEyMTgxOTIyMTNaMEsxSTBHBgNVBAMMQDg0Njg5ZWJkZWVkN2MwYzg5ZTBjYmUxZmIxNmE1Y2I4ZDhjMjBkMzVhYzY0YzU2ZmE5ZDhhM2Q0NDEwYzdlZjMwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARxZx\/HfPmFQoFnDnzHhgZxdxdmhjvTXK\/v7ack8v3eBSPyFS+FxY1spDYCPKl0T105RlRIk37BHEbfkWyDoiDco3cwdTAzBgkqhkiG92NkCAIEJjAkoSIEICDw8LmwtpcZU3RDBqD3CSgtyoFUnJZbPtQUA5YeAh9VMB0GA1UdDgQWBBTxFMCZ0j2Y9MmWWq80zQYafVnAoDAfBgNVHSMEGDAWgBTdCKAI3B3WaHAyCAALZQEMLhfSHTAKBggqhkjOPQQDAgNpADBmAjEA8w3W1ac+2wW4tlY4qGL70DhVJoBhx9TB8kiewRTXFSgtTruCbcpoMxlZhMxj8h0+AjEA6lx7Zfm38tBhQsVw3mjIdAeTiPoPWldqIoVOyuNjKEe2Qlu38xSQUouZhuedzPJEWQG4MIIBtDCCATugAwIBAgIBAjAKBggqhkjOPQQDAzAPMQ0wCwYDVQQDDARyb290MB4XDTI2MTIyMTE5MjIxM1oXDTM2MTIxODE5MjIxM1owFzEVMBMGA1UEAwwMaW50ZXJtZWRpYXRlMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEcz2CWbWQoTRPJl5rXXjklO50ql8FOhHZP4150yJpf4biZUuBUfkhp8V0H3WDrUOyanEGm5O+mEshpgc6O5OFx6N6mrvj1Wz5jej1cH8ViXDtGm8s+ZgfQ1acrlefy\/gYo2MwYTAPBgNVHRMBAf8EBTADAQH\/MA4GA1UdDwEB\/wQEAwIBBjAdBgNVHQ4EFgQU3QigCNwd1mhwMggAC2UBDC4X0h0wHwYDVR0jBBgwFoAUUY9cD3qE2sd86MRFXr7FTAwgBlUwCgYIKoZIzj0EAwMDZwAwZAIwfJpaJtY3K33PEMZ3G8M7i25rr8sB7c9yteIORgoKWtjPIXoTtXIZokGwFm0adpOUAjBkEoi\/66o\/2hCqMd84D+nvShjsxSJqR4ufJcd1xQv3yrvBifWX\/aIhpbPmghykr1tncmVjZWlwdEx0ZXN0LXJlY2VpcHRoYXV0aERhdGFYXWdzM5zMzqQwmV1FHM8mcmXvfrIKLj6NBV9QD\/LC6LpNQAAAAABhcHBhdHRlc3RkZXZlbG9wACCEaJ697tfAyJ4Mvh+xaly42MINNaxkxW+p2KPUQQx+86Fja3R5Ag==",
+    "challenge" : "registration-challenge-1",
+    "keyId" : "hGieve7XwMieDL4fsWpcuNjCDTWsZMVvqdij1EEMfvM=",
+    "platform" : "appAttest"
+  },
+  "unattested" : {
+    "platform" : "none",
+    "reason" : "notConfigured",
+    "report" : {
+      "checkedAt" : "2026-01-01T09:00:00.000Z",
+      "device" : {
+        "activeMockApps" : [
+
+        ],
+        "available" : true,
+        "details" : [
+
+        ],
+        "isAutoTimeDisabled" : false,
+        "isDebuggerAttached" : false,
+        "isDeveloperMode" : false,
+        "isEmulator" : false,
+        "isHooked" : false,
+        "isRooted" : false,
+        "spoofingApps" : [
+
+        ]
+      },
+      "findings" : [
+
+      ],
+      "riskLevel" : "low",
+      "riskScore" : 0,
+      "sample" : {
+        "accuracy" : 8,
+        "lat" : 23.810300000000002,
+        "lng" : 90.412499999999994,
+        "timestamp" : "2026-01-01T09:00:00.000Z"
+      },
+      "schemaVersion" : 1,
+      "trusted" : true
+    }
+  }
+}

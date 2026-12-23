@@ -14,3 +14,8 @@ coverage/
 # Secrets for the verifier service
 .env
 **/service-account*.json
+
+# Swift Package Manager (Package.swift at the root builds native/ios)
+.build/
+.swiftpm/
+DerivedData/
