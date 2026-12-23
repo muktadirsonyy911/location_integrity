@@ -1,8 +1,10 @@
 plugins {
     id("com.android.library")
+    id("com.vanniktech.maven.publish")
 }
 
-group = "dev.muktadir"
+// Maven Central coordinates. io.github.<user> is verified by the GitHub login.
+group = "io.github.muktadirsonyy911"
 version = "0.1.0"
 
 android {
@@ -55,4 +57,41 @@ dependencies {
 
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
+}
+
+mavenPublishing {
+    coordinates(group.toString(), "location-integrity", version.toString())
+    publishToMavenCentral(automaticRelease = true)
+    // Signing keys come from the CI secrets; local builds publish unsigned.
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+
+    pom {
+        name.set("location-integrity")
+        description.set(
+            "Detects fake GPS and tampered check-ins on Android: mock locations, impossible " +
+                "travel, synthetic routes, clock tampering, root and hooking frameworks, with " +
+                "Play Integrity attestation bound to the report.",
+        )
+        url.set("https://github.com/muktadirsonyy911/location_integrity")
+        inceptionYear.set("2026")
+        licenses {
+            license {
+                name.set("MIT License")
+                url.set("https://opensource.org/licenses/MIT")
+                distribution.set("repo")
+            }
+        }
+        developers {
+            developer {
+                id.set("muktadirsonyy911")
+                name.set("Muktadir")
+                url.set("https://github.com/muktadirsonyy911")
+            }
+        }
+        scm {
+            url.set("https://github.com/muktadirsonyy911/location_integrity")
+            connection.set("scm:git:https://github.com/muktadirsonyy911/location_integrity.git")
+            developerConnection.set("scm:git:ssh://git@github.com/muktadirsonyy911/location_integrity.git")
+        }
+    }
 }

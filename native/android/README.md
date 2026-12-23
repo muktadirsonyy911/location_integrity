@@ -19,7 +19,7 @@ includeBuild("../location_integrity/native/android")
 
 // app/build.gradle.kts
 dependencies {
-    implementation("dev.muktadir:location-integrity:0.1.0")
+    implementation("io.github.muktadirsonyy911:location-integrity:0.1.0")
 }
 ```
 
