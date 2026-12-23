@@ -1,3 +1,7 @@
+## 0.1.1
+
+* README: link to the verifier Docker service for Node.js, PHP, Python, Java and Go backends.
+
 ## 0.1.0
 
 * Initial release.

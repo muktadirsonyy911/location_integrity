@@ -1,6 +1,6 @@
 name: location_integrity_server
 description: Server-side verification for location_integrity check-ins. Verifies Play Integrity and App Attest tokens bound to each report, with nonces and a decision policy.
-version: 0.1.0
+version: 0.1.1
 homepage: https://github.com/muktadirsonyy911/location_integrity
 repository: https://github.com/muktadirsonyy911/location_integrity/tree/main/packages/location_integrity_server
 issue_tracker: https://github.com/muktadirsonyy911/location_integrity/issues
