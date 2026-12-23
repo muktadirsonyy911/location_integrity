@@ -18,18 +18,26 @@ The app never talks to the verifier directly. Keep the verifier on a private net
 
 ## Run it
 
-```sh
-cd services/verifier
-docker build -t location-integrity-verifier .
+A ready-made image for amd64 and arm64 is published on GitHub Container Registry:
 
+```sh
 docker run -d --name verifier -p 127.0.0.1:8080:8080 \
   -v verifier-data:/data \
   -e VERIFIER_API_KEY="$(openssl rand -hex 32)" \
-  location-integrity-verifier
+  ghcr.io/muktadirsonyy911/location-integrity-verifier:latest
 
 curl http://localhost:8080/health
 # {"status":"ok","android":false,"ios":false}
 ```
+
+In production, pin a version such as `:0.1.0` instead of `:latest`. Each image carries a signed build provenance, so you can check it was built from this repository:
+
+```sh
+gh attestation verify oci://ghcr.io/muktadirsonyy911/location-integrity-verifier:0.1.0 \
+  --owner muktadirsonyy911
+```
+
+To build it yourself instead: `docker build -t location-integrity-verifier services/verifier`.
 
 With no platform configured, every check-in is treated as unattested (sent for review by default). Add Android and iOS below. For Docker Compose, copy [`docker-compose.example.yml`](docker-compose.example.yml) and [`.env.example`](.env.example).
 
@@ -242,3 +250,5 @@ dart run bin/server.dart
 ```
 
 The Docker image builds against the published `location_integrity_server` from pub.dev.
+
+To release a new image: `git tag verifier-v0.1.1 && git push origin verifier-v0.1.1`. The [Verifier image](../../.github/workflows/verifier-image.yml) workflow tests the image, then publishes `:0.1.1`, `:0.1` and `:latest`.

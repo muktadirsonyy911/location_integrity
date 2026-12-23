@@ -65,7 +65,7 @@ jobs:
               -e VERIFIER_API_KEY="$KEY" \
               -e APPLE_TEAM_ID=ABCDE12345 -e APPLE_BUNDLE_ID=com.example.app \
               verifier
-            for i in $(seq 1 30); do
+            for _ in $(seq 1 30); do
               curl -sf localhost:8080/health >/dev/null && return 0
               sleep 1
             done
@@ -95,7 +95,7 @@ jobs:
           jq -e '.serverFindings | length > 0' /tmp/body
 
           # Docker's own health check passes.
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' verifier)" = healthy ] && break
             sleep 3
           done

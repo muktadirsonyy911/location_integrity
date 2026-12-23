@@ -1,0 +1,91 @@
+# Publishes the verifier Docker image to GitHub Container Registry.
+#
+# Release: git tag verifier-v0.1.0 && git push origin verifier-v0.1.0
+# Image:   ghcr.io/muktadirsonyy911/location-integrity-verifier:0.1.0 (and :0.1, :latest)
+name: Verifier image
+
+on:
+  push:
+    tags: ['verifier-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  attestations: write
+  id-token: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/location-integrity-verifier
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=match,pattern=verifier-v(\d+\.\d+\.\d+),group=1
+            type=match,pattern=verifier-v(\d+\.\d+)\.\d+,group=1
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/verifier-v') }}
+            type=sha,prefix=sha-
+          labels: |
+            org.opencontainers.image.title=location_integrity verifier
+            org.opencontainers.image.description=Verifies location_integrity check-ins (Play Integrity, App Attest) for backends in any language
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/tree/main/services/verifier
+
+      # Test the exact image before publishing it.
+      - name: Build for testing
+        uses: docker/build-push-action@v6
+        with:
+          context: services/verifier
+          platforms: linux/amd64
+          load: true
+          tags: verifier:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          KEY=$(openssl rand -hex 32)
+          docker run -d --name verifier -p 8080:8080 -e VERIFIER_API_KEY="$KEY" verifier:test
+          for _ in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          curl -s localhost:8080/health | jq -e '.status == "ok"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/v1/challenge \
+            -H "authorization: Bearer $KEY" -d '{"subject":"u"}')" = 200
+          docker rm -f verifier
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish (amd64 + arm64)
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: services/verifier
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Signed provenance: anyone can check the image was built here.
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
