@@ -1,6 +1,6 @@
 name: location_integrity
 description: Detect fake GPS, impossible travel, spoofing apps and compromised devices in Flutter field-force and attendance apps, with a weighted risk score.
-version: 0.1.2
+version: 0.1.3
 homepage: https://github.com/muktadirsonyy911/location_integrity
 repository: https://github.com/muktadirsonyy911/location_integrity/tree/main/packages/location_integrity
 issue_tracker: https://github.com/muktadirsonyy911/location_integrity/issues

@@ -1,3 +1,8 @@
+## 0.1.3
+
+* iOS privacy manifest: declare `UserDefaults` access (reason CA92.1). App Attest stores its key id there; without the declaration App Store Connect can flag the build.
+* Shared test vectors (`spec/test-vectors.json`) generated from this package, used by the new native Android and iOS libraries to give identical results.
+
 ## 0.1.2
 
 * Screenshots on pub.dev, badges, and contribution guide.
