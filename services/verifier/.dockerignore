@@ -1,0 +1,6 @@
+# Build from pub.dev, not the local checkout.
+pubspec_overrides.yaml
+pubspec.lock
+.dart_tool/
+test/
+*.md

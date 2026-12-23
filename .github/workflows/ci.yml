@@ -36,3 +36,73 @@ jobs:
       - run: dart analyze --fatal-infos
       - run: dart test
       - run: dart pub publish --dry-run
+
+  verifier:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/verifier
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      - run: dart test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t verifier services/verifier
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          KEY=$(openssl rand -hex 32)
+          start() {
+            docker run -d --name verifier -p 8080:8080 -v verifier-data:/data \
+              -e VERIFIER_API_KEY="$KEY" \
+              -e APPLE_TEAM_ID=ABCDE12345 -e APPLE_BUNDLE_ID=com.example.app \
+              verifier
+            for i in $(seq 1 30); do
+              curl -sf localhost:8080/health >/dev/null && return 0
+              sleep 1
+            done
+            docker logs verifier; return 1
+          }
+          post() {
+            curl -s -o /tmp/body -w '%{http_code}' -X POST "localhost:8080$1" \
+              -H "authorization: Bearer $KEY" -H 'content-type: application/json' -d "$2"
+          }
+          check_in() {
+            local now; now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+            post /v1/check-in "{\"subject\":\"user-1\",\"checkIn\":{\"platform\":\"none\",\"reason\":\"test\",\"report\":{\"schemaVersion\":1,\"riskScore\":0,\"riskLevel\":\"low\",\"trusted\":true,\"checkedAt\":\"$now\",\"sample\":{\"lat\":$1,\"lng\":90.41,\"timestamp\":\"$now\",\"accuracy\":8},\"findings\":[]}}}"
+          }
+
+          start
+          curl -s localhost:8080/health | jq -e '.status == "ok" and .ios == true'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/v1/challenge -d '{"subject":"u"}')" = 401
+          test "$(post /v1/challenge '{"subject":"user-1"}')" = 200
+          jq -e '.challenge | length > 20' /tmp/body
+          test "$(check_in 23.81)" = 200
+          jq -e '.decision == "review" and .attested == false and (.serverFindings | length == 0)' /tmp/body
+
+          # History survives a restart: a check-in 250 km away is flagged.
+          docker rm -f verifier
+          start
+          test "$(check_in 26.06)" = 200
+          jq -e '.serverFindings | length > 0' /tmp/body
+
+          # Docker's own health check passes.
+          for i in $(seq 1 20); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' verifier)" = healthy ] && break
+            sleep 3
+          done
+          test "$(docker inspect -f '{{.State.Health.Status}}' verifier)" = healthy
+          docker logs verifier
+      - name: Refuses to start without an API key
+        run: |
+          set +e
+          docker run --rm verifier; code=$?
+          test $code -eq 78

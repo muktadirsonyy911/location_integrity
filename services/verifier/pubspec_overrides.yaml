@@ -1,0 +1,5 @@
+# Local development: use the server package from this repo. The Docker image
+# ignores this file and uses the version published on pub.dev.
+dependency_overrides:
+  location_integrity_server:
+    path: ../../packages/location_integrity_server

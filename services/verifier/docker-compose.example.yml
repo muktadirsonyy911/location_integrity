@@ -1,0 +1,20 @@
+# Example: run the verifier next to your backend.
+#   cp docker-compose.example.yml docker-compose.yml, fill in .env, then
+#   docker compose up -d
+services:
+  verifier:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - verifier-data:/data
+      # For Android: the service account key file from Google Cloud.
+      # - ./service-account.json:/secrets/service-account.json:ro
+    # Keep it private: only your backend should reach it. Remove "ports"
+    # if your backend runs in the same compose project and calls
+    # http://verifier:8080 instead.
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  verifier-data:

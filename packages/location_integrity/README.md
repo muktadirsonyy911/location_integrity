@@ -104,7 +104,7 @@ final result = await verifier.verifyCheckIn(body, subject: userId);
 // result.decision: accept, review or reject
 ```
 
-Other backends: see [doc/attestation.md](doc/attestation.md) for the protocol.
+Node.js, PHP, Python or any other backend: run the [verifier Docker service](https://github.com/muktadirsonyy911/location_integrity/tree/main/services/verifier) and make one HTTP call, with examples for Express, Laravel and FastAPI. The protocol itself is in [doc/attestation.md](doc/attestation.md).
 
 ## Reading the report
 

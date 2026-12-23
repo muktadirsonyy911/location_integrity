@@ -10,3 +10,7 @@ coverage/
 **/ios/.symlinks/
 **/android/.gradle/
 **/android/local.properties
+
+# Secrets for the verifier service
+.env
+**/service-account*.json

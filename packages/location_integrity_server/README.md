@@ -15,6 +15,8 @@ The Flutter package scores each check-in on the device. This package lets your D
 
 Pure Dart. It runs on any Dart server (Shelf, Dart Frog, Serverpod, Cloud Run, a plain `dart:io` server).
 
+> **Backend not in Dart?** The [verifier Docker service](https://github.com/muktadirsonyy911/location_integrity/tree/main/services/verifier) runs this package behind a small HTTP API for Node.js, PHP, Python, Java or Go backends.
+
 ## Quick start
 
 ### 1. Install

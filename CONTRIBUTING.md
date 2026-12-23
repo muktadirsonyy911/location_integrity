@@ -17,6 +17,10 @@ flutter analyze && flutter test
 cd ../location_integrity_server
 dart pub get
 dart analyze --fatal-infos && dart test
+
+cd ../../services/verifier   # the Docker verifier service
+dart pub get
+dart analyze --fatal-infos && dart test
 ```
 
 Before opening a pull request:
